@@ -20,7 +20,7 @@ onMounted(() => {
 })
 
 async function convert(): Promise<void> {
-  const id = documents.createFromBatch(batch.pages, batch.sources)
+  const id = await documents.createFromBatch(batch.pages, batch.sources)
   batch.clear()
   await router.push({ name: 'document', params: { id } })
 }

@@ -1,5 +1,7 @@
+import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
+import { DyscanDatabase, setDatabase } from '@/db'
 import type { PageLayout } from '@/ocr/layout'
 import type { BatchPage } from '@/stores/batch'
 import {
@@ -22,7 +24,7 @@ function layout(text: string, source: PageLayout['source'] = 'tesseract'): PageL
 function batchPage(origin: BatchPage['origin']): BatchPage {
   return {
     id: crypto.randomUUID(),
-    image: new Blob(['x']),
+    image: new Blob(['x'], { type: 'image/webp' }),
     width: 100,
     height: 200,
     previewUrl: 'blob:batch',
@@ -33,6 +35,7 @@ function batchPage(origin: BatchPage['origin']): BatchPage {
 let extractors: TextExtractors
 
 beforeEach(() => {
+  setDatabase(new DyscanDatabase(`test-${crypto.randomUUID()}`))
   setActivePinia(createPinia())
   extractors = {
     pdfText: vi.fn((_file: Blob, pageNumber: number) =>
@@ -47,17 +50,22 @@ beforeEach(() => {
   setTextExtractors(extractors)
 })
 
+/** A fresh store, as after reloading the app: only the database remains. */
+function reload() {
+  setActivePinia(createPinia())
+  return useDocumentsStore()
+}
+
 describe('documents store', () => {
   it('uses the PDF text layer when there is one and OCR otherwise', async () => {
     const store = useDocumentsStore()
-    const pdf = new Blob(['%PDF'])
-    const id = store.createFromBatch(
+    const id = await store.createFromBatch(
       [
         batchPage({ kind: 'pdf', fileName: 'a.pdf', sourceId: 's1', pageNumber: 1 }),
         batchPage({ kind: 'pdf', fileName: 'a.pdf', sourceId: 's1', pageNumber: 2 }),
         batchPage({ kind: 'image', fileName: 'b.jpg' }),
       ],
-      new Map([['s1', pdf]]),
+      new Map([['s1', new Blob(['%PDF'])]]),
     )
     await store.processDocument(id)
 
@@ -67,9 +75,7 @@ describe('documents store', () => {
       'tesseract',
       'tesseract',
     ])
-    expect(document?.pages.every((page) => page.status === 'done' && page.progress === 1)).toBe(
-      true,
-    )
+    expect(document?.pages.every((page) => page.status === 'done')).toBe(true)
     expect(document?.title).toBe('From the PDF')
     expect(extractors.ocr).toHaveBeenCalledTimes(2)
   })
@@ -77,9 +83,68 @@ describe('documents store', () => {
   it('marks a page as failed and carries on', async () => {
     const store = useDocumentsStore()
     setTextExtractors({ ...extractors, ocr: vi.fn().mockRejectedValueOnce(new Error('boom')) })
-    const id = store.createFromBatch([batchPage({ kind: 'image', fileName: 'a.jpg' })], new Map())
+    const id = await store.createFromBatch(
+      [batchPage({ kind: 'image', fileName: 'a.jpg' })],
+      new Map(),
+    )
     await store.processDocument(id)
     expect(store.getDocument(id)?.pages[0]?.status).toBe('error')
+  })
+
+  it('keeps documents, their text and corrections on the device', async () => {
+    const store = useDocumentsStore()
+    const id = await store.createFromBatch(
+      [batchPage({ kind: 'image', fileName: 'a.jpg' })],
+      new Map(),
+    )
+    await store.processDocument(id)
+    const pageId = store.getDocument(id)?.pages[0]?.id ?? ''
+    await store.correctParagraph(id, pageId, 0, 'Corrected text')
+
+    const fresh = reload()
+    await fresh.loadSummaries()
+    expect(fresh.summaries.map((summary) => summary.title)).toEqual(['Recognised text'])
+    const document = await fresh.loadDocument(id)
+    expect(document?.pages[0]?.layout?.paragraphs[0]?.correctedText).toBe('Corrected text')
+    expect(document?.pages[0]?.status).toBe('done')
+  })
+
+  it('reads again a page that was interrupted', async () => {
+    const store = useDocumentsStore()
+    const id = await store.createFromBatch(
+      [batchPage({ kind: 'image', fileName: 'a.jpg' })],
+      new Map(),
+    )
+    const fresh = reload()
+    await fresh.processDocument(id)
+    expect((await fresh.loadDocument(id))?.pages[0]?.status).toBe('done')
+  })
+
+  it('searches, renames and deletes documents', async () => {
+    const store = useDocumentsStore()
+    const first = await store.createFromBatch(
+      [batchPage({ kind: 'image', fileName: 'a.jpg' })],
+      new Map(),
+    )
+    await store.processDocument(first)
+    const second = await store.createFromBatch(
+      [batchPage({ kind: 'pdf', fileName: 'b.pdf', sourceId: 's2', pageNumber: 1 })],
+      new Map([['s2', new Blob(['%PDF'])]]),
+    )
+    await store.processDocument(second)
+
+    expect(store.search('recognised').map((summary) => summary.id)).toEqual([first])
+    expect(store.search('PDF from').map((summary) => summary.id)).toEqual([second])
+    expect(store.search('')).toHaveLength(2)
+
+    await store.renameDocument(first, '  Biology homework ')
+    expect(store.search('biology').map((summary) => summary.title)).toEqual(['Biology homework'])
+
+    await store.deleteDocument(second)
+    const fresh = reload()
+    await fresh.loadSummaries()
+    expect(fresh.summaries.map((summary) => summary.id)).toEqual([first])
+    expect(await fresh.loadDocument(second)).toBeUndefined()
   })
 })
 

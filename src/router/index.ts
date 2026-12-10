@@ -12,6 +12,7 @@ export const router = createRouter({
       component: () => import('@/views/DocumentView.vue'),
       props: true,
     },
+    { path: '/privacy', name: 'privacy', component: () => import('@/views/PrivacyView.vue') },
     {
       path: '/:pathMatch(.*)*',
       name: 'not-found',
