@@ -27,6 +27,13 @@ export interface OcrLine {
 export interface OcrParagraph {
   box: Box
   lines: OcrLine[]
+  /** Text typed by the user to fix recognition mistakes; replaces the recognised lines. */
+  correctedText?: string
+}
+
+/** Text of a paragraph: the user's correction, or the recognised lines joined by spaces. */
+export function paragraphText(paragraph: OcrParagraph): string {
+  return paragraph.correctedText ?? paragraph.lines.map((line) => line.text).join(' ')
 }
 
 export type LayoutSource = 'tesseract' | 'pdf-text'
@@ -63,9 +70,7 @@ export function unionBox(boxes: readonly Box[]): Box {
 
 /** Plain text of a page: lines joined by spaces, paragraphs by blank lines. */
 export function layoutText(layout: PageLayout): string {
-  return layout.paragraphs
-    .map((paragraph) => paragraph.lines.map((line) => line.text).join(' '))
-    .join('\n\n')
+  return layout.paragraphs.map(paragraphText).join('\n\n')
 }
 
 /**

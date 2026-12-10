@@ -35,12 +35,47 @@
   },
   "document": {
     "untitled": "Untitled document",
-    "reading": "Reading the text… {done} of {total} pages done",
+    "reading": "Reading",
     "progress": "Text recognition progress",
     "pageLabel": "Page {number}",
     "pagePending": "Waiting to be read…",
     "pageError": "This page could not be read.",
     "noText": "No text found on this page.",
-    "notFound": "This document is no longer available"
+    "notFound": "This document is no longer available",
+    "readingProgress": "Reading the text… {done} of {total} pages done",
+    "view": "View",
+    "onImage": "On the image",
+    "settings": "Settings",
+    "print": "Print or save as PDF",
+    "editHint": "Tap a paragraph to fix a word that was misread.",
+    "renderedAlt": "Page {number} rewritten in the reading font",
+    "rendering": "Preparing the page…",
+    "renderError": "This page could not be redrawn.",
+    "editParagraph": "Edit the paragraph “{text}”",
+    "overflow": "One paragraph is too long for its space: open the Reading view to read it comfortably. | {n} paragraphs are too long for their space: open the Reading view to read them comfortably."
+  },
+  "editor": {
+    "title": "Fix the text",
+    "hint": "Correct any word that was misread. The page is redrawn with your text.",
+    "label": "Paragraph text",
+    "cancel": "Cancel",
+    "save": "Save"
+  },
+  "settings": {
+    "title": "Reading settings",
+    "font": "Font",
+    "letterSpacing": "Space between letters",
+    "wordSpacing": "Space between words",
+    "lineSpacing": "Space between lines",
+    "plainBackground": "Plain background behind the text",
+    "readingView": "Reading view",
+    "readingSize": "Text size",
+    "theme": "Background",
+    "themes": {
+      "cream": "Cream",
+      "white": "White",
+      "dark": "Dark"
+    },
+    "reset": "Reset settings"
   }
 }

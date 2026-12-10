@@ -35,12 +35,47 @@
   },
   "document": {
     "untitled": "Document sans titre",
-    "reading": "Lecture du texte… {done} pages sur {total} terminées",
+    "reading": "Lecture",
     "progress": "Avancement de la reconnaissance du texte",
     "pageLabel": "Page {number}",
     "pagePending": "En attente de lecture…",
     "pageError": "Impossible de lire cette page.",
     "noText": "Aucun texte trouvé sur cette page.",
-    "notFound": "Ce document n'est plus disponible"
+    "notFound": "Ce document n'est plus disponible",
+    "readingProgress": "Lecture du texte… {done} pages sur {total} terminées",
+    "view": "Affichage",
+    "onImage": "Sur l'image",
+    "settings": "Réglages",
+    "print": "Imprimer ou enregistrer en PDF",
+    "editHint": "Touchez un paragraphe pour corriger un mot mal lu.",
+    "renderedAlt": "Page {number} réécrite dans la police de lecture",
+    "rendering": "Préparation de la page…",
+    "renderError": "Impossible de redessiner cette page.",
+    "editParagraph": "Modifier le paragraphe « {text} »",
+    "overflow": "Un paragraphe est trop long pour sa place : ouvrez la vue Lecture pour le lire confortablement. | {n} paragraphes sont trop longs pour leur place : ouvrez la vue Lecture pour les lire confortablement."
+  },
+  "editor": {
+    "title": "Corriger le texte",
+    "hint": "Corrigez les mots mal lus. La page est redessinée avec votre texte.",
+    "label": "Texte du paragraphe",
+    "cancel": "Annuler",
+    "save": "Enregistrer"
+  },
+  "settings": {
+    "title": "Réglages de lecture",
+    "font": "Police",
+    "letterSpacing": "Espace entre les lettres",
+    "wordSpacing": "Espace entre les mots",
+    "lineSpacing": "Espace entre les lignes",
+    "plainBackground": "Fond uni derrière le texte",
+    "readingView": "Vue Lecture",
+    "readingSize": "Taille du texte",
+    "theme": "Fond",
+    "themes": {
+      "cream": "Crème",
+      "white": "Blanc",
+      "dark": "Sombre"
+    },
+    "reset": "Réinitialiser les réglages"
   }
 }

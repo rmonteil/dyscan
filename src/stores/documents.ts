@@ -16,6 +16,8 @@ export interface DocumentPage {
   /** Recognition progress of this page, 0 to 1. */
   progress: number
   layout: PageLayout | null
+  /** Increases whenever the text of the page is corrected, so its image is redrawn. */
+  revision: number
 }
 
 export interface DyscanDocument {
@@ -96,6 +98,7 @@ export const useDocumentsStore = defineStore('documents', () => {
         status: 'pending',
         progress: 0,
         layout: null,
+        revision: 0,
       })),
     })
     return id
@@ -130,5 +133,19 @@ export const useDocumentsStore = defineStore('documents', () => {
     }
   }
 
-  return { documents, getDocument, createFromBatch, processDocument }
+  /** Replaces the text of a paragraph with the user's correction. */
+  function correctParagraph(
+    documentId: string,
+    pageId: string,
+    paragraphIndex: number,
+    text: string,
+  ): void {
+    const page = getDocument(documentId)?.pages.find((candidate) => candidate.id === pageId)
+    const paragraph = page?.layout?.paragraphs[paragraphIndex]
+    if (!page || !paragraph) return
+    paragraph.correctedText = text.trim()
+    page.revision++
+  }
+
+  return { documents, getDocument, createFromBatch, processDocument, correctParagraph }
 })

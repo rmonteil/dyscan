@@ -1,0 +1,11 @@
+// Reading fonts, self-hosted (SIL Open Font License). Latin subsets cover English and French.
+import '@fontsource/opendyslexic/latin-400.css'
+import '@fontsource/opendyslexic/latin-700.css'
+import '@fontsource/lexend/latin-400.css'
+import '@fontsource/lexend/latin-700.css'
+import '@fontsource/lexend/latin-ext-400.css'
+import '@fontsource/lexend/latin-ext-700.css'
+import '@fontsource/atkinson-hyperlegible-next/latin-400.css'
+import '@fontsource/atkinson-hyperlegible-next/latin-700.css'
+import '@fontsource/atkinson-hyperlegible-next/latin-ext-400.css'
+import '@fontsource/atkinson-hyperlegible-next/latin-ext-700.css'
