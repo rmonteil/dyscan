@@ -88,3 +88,16 @@ describe('inkRows', () => {
     })
   })
 })
+
+describe('inkRows on a crooked title', () => {
+  it('leaves out a border running across the word just above it', () => {
+    const pixels = page(200, 300)
+    paint(pixels, 20, 200, 170, 260) // Capitals.
+    paint(pixels, 15, 184, 175, 190) // A border close above, across the whole word.
+    paint(pixels, 60, 178, 70, 181) // A speck just above it.
+    expect(inkRows(pixels, { x0: 10, y0: 150, x1: 180, y1: 270 }, PAPER)).toEqual({
+      y0: 200,
+      y1: 260,
+    })
+  })
+})

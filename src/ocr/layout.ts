@@ -179,6 +179,77 @@ export function splitLine(line: OcrLine): OcrLine[] {
   })
 }
 
+/**
+ * Joins the pieces of a line that Tesseract read as two blocks, side by side: on a crooked
+ * photo, the end of a line may be cut off into a block of its own, sometimes in the middle of
+ * a word ("recopia" + "nt le mot"). Takes the lines of each block, and returns them with every
+ * such piece appended to the line it continues.
+ */
+export function joinLineFragments(blocks: readonly (readonly OcrLine[])[]): OcrLine[][] {
+  const result = blocks.map((lines) => [...lines])
+  for (let changed = true; changed;) {
+    changed = false
+    outer: for (const [blockIndex, lines] of result.entries()) {
+      for (const [lineIndex, line] of lines.entries()) {
+        for (const [otherBlockIndex, others] of result.entries()) {
+          if (otherBlockIndex === blockIndex) continue
+          const pieceIndex = others.findIndex((other) => continuesLine(line, other))
+          const piece = others[pieceIndex]
+          if (!piece) continue
+          lines[lineIndex] = joinLines(line, piece)
+          others.splice(pieceIndex, 1)
+          changed = true
+          break outer
+        }
+      }
+    }
+  }
+  return result
+}
+
+function continuesLine(line: OcrLine, piece: OcrLine): boolean {
+  const size = Math.max(line.lineHeight, piece.lineHeight)
+  const gap = piece.box.x0 - line.box.x1
+  if (gap < -size * 0.2 || gap > size) return false
+  if (
+    Math.max(line.lineHeight, piece.lineHeight) >
+    Math.min(line.lineHeight, piece.lineHeight) * 1.4
+  )
+    return false
+  const overlap = Math.min(line.box.y1, piece.box.y1) - Math.max(line.box.y0, piece.box.y0)
+  return overlap >= Math.min(boxHeight(line.box), boxHeight(piece.box)) * 0.4
+}
+
+function joinLines(line: OcrLine, piece: OcrLine): OcrLine {
+  const last = line.words.at(-1)
+  const first = piece.words[0]
+  let words = [...line.words, ...piece.words]
+  // A word cut in two: its halves almost touch.
+  if (last && first && first.box.x0 - last.box.x1 < line.lineHeight * 0.15) {
+    words = [
+      ...line.words.slice(0, -1),
+      {
+        text: `${last.text}${first.text}`,
+        box: unionBox([last.box, first.box]),
+        confidence: Math.min(last.confidence, first.confidence),
+      },
+      ...piece.words.slice(1),
+    ]
+  }
+  const count = line.words.length + piece.words.length
+  return {
+    text: words.map((word) => word.text).join(' '),
+    box: unionBox([line.box, piece.box]),
+    lineHeight:
+      (line.lineHeight * line.words.length + piece.lineHeight * piece.words.length) /
+      Math.max(1, count),
+    confidence:
+      (line.confidence * line.words.length + piece.confidence * piece.words.length) /
+      Math.max(1, count),
+    words,
+  }
+}
+
 /** Height of a lowercase letter without ascender, as a share of the font size, in common fonts. */
 const X_HEIGHT_RATIO = 0.48
 /** Height of capitals, ascenders and accents above the baseline, as a share of the font size. */

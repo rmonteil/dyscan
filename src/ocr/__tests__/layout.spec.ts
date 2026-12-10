@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   estimateLineHeight,
   isRewritten,
+  joinLineFragments,
   splitLine,
   groupLinesIntoParagraphs,
   layoutText,
@@ -254,5 +255,35 @@ describe('dotted lines stuck to a word', () => {
       words,
     })
     expect(part?.text).toBe('Lechat une souris.')
+  })
+})
+
+describe('joinLineFragments', () => {
+  const word = (text: string, x0: number, x1: number, y0: number) => ({
+    text,
+    box: { x0, y0, x1, y1: y0 + 40 },
+    confidence: 90,
+  })
+  const fromWords = (words: ReturnType<typeof word>[]): OcrLine => ({
+    text: words.map((item) => item.text).join(' '),
+    box: unionBox(words.map((item) => item.box)),
+    lineHeight: 50,
+    confidence: 90,
+    words,
+  })
+
+  it('joins the end of a crooked line read as a block of its own, and a word cut in two', () => {
+    const start = fromWords([word('Complète', 100, 300, 466), word('recopia', 900, 1035, 460)])
+    const end = fromWords([word('nt', 1040, 1080, 450), word('le', 1100, 1140, 448)])
+    const below = fromWords([word('Valérie', 500, 700, 560)])
+    const joined = joinLineFragments([[start], [end, below]])
+    expect(joined[0]?.map((line) => line.text)).toEqual(['Complète recopiant le'])
+    expect(joined[1]?.map((line) => line.text)).toEqual(['Valérie'])
+  })
+
+  it('leaves columns apart', () => {
+    const left = fromWords([word('gauche', 100, 300, 100)])
+    const right = fromWords([word('droite', 500, 700, 100)])
+    expect(joinLineFragments([[left], [right]]).map((lines) => lines.length)).toEqual([1, 1])
   })
 })
