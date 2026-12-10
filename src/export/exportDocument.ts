@@ -20,7 +20,7 @@ export async function exportDocumentPdf(
       height: page.height,
       paragraphs: [],
     }
-    const rendered = await renderPage(page.image, layout, settings, 'image/jpeg')
+    const rendered = await renderPage(page.image, layout, settings)
     // The text layer follows the text where the page grew to keep it at its size.
     const lines = textLines(layout).map(({ text, box }) => {
       const dy = shiftY(box.y0, rendered.insertions) - box.y0

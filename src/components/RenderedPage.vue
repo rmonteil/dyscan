@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BusyOverlay from '@/components/BusyOverlay.vue'
 import { paragraphText, textBoxOf, type Box, type PageLayout } from '@/ocr/layout'
-import type { PageInsertion } from '@/render/renderPage'
+import type { PageInsertion, RenderedPage } from '@/render/renderPage'
+import { cachedPage, rememberPage, renderTurn } from '@/render/renderQueue'
 import type { ReadingSettings } from '@/render/settings'
 
 const props = defineProps<{
@@ -26,37 +27,13 @@ const busy = ref(false)
 const height = ref(props.layout.height)
 const insertions = ref<PageInsertion[]>([])
 let generation = 0
+/** Whether the page is on screen (or nearly), so it is drawn before the others. */
+let inView = true
 
-/**
- * Pages already drawn, shared by every page view: going back to a page, or to settings used
- * before, shows it at once instead of drawing it again. Keyed by the page image, its
- * revision and the settings.
- */
-type Drawn = Awaited<ReturnType<typeof import('@/render/renderPage').renderPage>>
-const MAX_CACHED = 40
-const drawnPages = new WeakMap<Blob, Map<string, Drawn>>()
-const cacheOrder: { image: WeakRef<Blob>; key: string }[] = []
+/** Pixels across the page image shown on screen: sharp on a phone or a laptop, quick to make. */
+const DISPLAY_WIDTH = 1800
 
-function cached(image: Blob, key: string): Drawn | undefined {
-  return drawnPages.get(image)?.get(key)
-}
-
-function remember(image: Blob, key: string, drawn: Drawn): void {
-  let entries = drawnPages.get(image)
-  if (!entries) {
-    entries = new Map()
-    drawnPages.set(image, entries)
-  }
-  entries.set(key, drawn)
-  cacheOrder.push({ image: new WeakRef(image), key })
-  while (cacheOrder.length > MAX_CACHED) {
-    const oldest = cacheOrder.shift()
-    const oldImage = oldest?.image.deref()
-    if (oldest && oldImage) drawnPages.get(oldImage)?.delete(oldest.key)
-  }
-}
-
-function show(result: Drawn): void {
+function show(result: RenderedPage): void {
   if (url.value) URL.revokeObjectURL(url.value)
   url.value = URL.createObjectURL(result.image)
   overflowing.value = result.overflowing
@@ -68,25 +45,31 @@ async function draw(): Promise<void> {
   const current = ++generation
   failed.value = false
   const key = JSON.stringify([props.revision, props.layout.width, props.settings])
-  const ready = cached(props.image, key)
+  const ready = cachedPage(props.image, key)
   if (ready) {
     show(ready)
     busy.value = false
     return
   }
   busy.value = true
-  // Let the browser show the loader before the heavy drawing starts.
-  await new Promise((resolve) => requestAnimationFrame(resolve))
-  if (current !== generation) return
+  // Pages are drawn one at a time, those on screen first.
+  const done = await renderTurn(() => inView)
   try {
+    if (current !== generation) return
+    // Let the browser show the loader before the heavy drawing starts.
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+    if (current !== generation) return
     const { renderPage } = await import('@/render/renderPage')
-    const result = await renderPage(props.image, props.layout, props.settings)
-    remember(props.image, key, result)
+    const result = await renderPage(props.image, props.layout, props.settings, {
+      maxWidth: DISPLAY_WIDTH,
+    })
+    rememberPage(props.image, key, result)
     if (current !== generation) return
     show(result)
   } catch {
     if (current === generation) failed.value = true
   } finally {
+    done()
     if (current === generation) busy.value = false
   }
 }
@@ -97,7 +80,21 @@ watch(
   { immediate: true, deep: true },
 )
 
+const root = useTemplateRef<HTMLElement>('root')
+let observer: IntersectionObserver | undefined
+onMounted(() => {
+  if (!root.value || !('IntersectionObserver' in window)) return
+  observer = new IntersectionObserver(
+    (entries) => {
+      inView = entries.some((entry) => entry.isIntersecting)
+    },
+    { rootMargin: '50% 0px' },
+  )
+  observer.observe(root.value)
+})
+
 onBeforeUnmount(() => {
+  observer?.disconnect()
   generation++
   if (url.value) URL.revokeObjectURL(url.value)
 })
@@ -118,7 +115,7 @@ const area = (box: Box) => ({
 </script>
 
 <template>
-  <div class="rendered-page">
+  <div ref="root" class="rendered-page">
     <div class="frame" :style="{ aspectRatio: `${String(layout.width)} / ${String(height)}` }">
       <img
         v-if="url"

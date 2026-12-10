@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { dilate, fillMasked, inkMask, medianColor, percentile, type Pixels } from '@/render/pixels'
+import {
+  Histogram,
+  dilate,
+  fillMasked,
+  inkMask,
+  medianColor,
+  percentile,
+  type Pixels,
+} from '@/render/pixels'
 
 function page(width: number, height: number, paper: number): Pixels {
   const data = new Uint8ClampedArray(width * height * 4)
@@ -18,6 +26,18 @@ describe('percentile', () => {
     expect(percentile([5, 1, 3, 2, 4], 0.5)).toBe(3)
     expect(percentile([5, 1, 3, 2, 4], 0)).toBe(1)
     expect(percentile([], 0.5)).toBe(0)
+  })
+})
+
+describe('Histogram', () => {
+  it('gives the same percentiles as sorting', () => {
+    const values = Array.from({ length: 997 }, (_, index) => (index * 37) % 256)
+    const histogram = new Histogram()
+    for (const value of values) histogram.add(value)
+    for (const share of [0, 0.02, 0.05, 1 / 3, 0.5, 0.95, 0.98, 1]) {
+      expect(histogram.percentile(share)).toBe(percentile(values, share))
+    }
+    expect(new Histogram().percentile(0.5)).toBe(0)
   })
 })
 
