@@ -2,6 +2,7 @@ import {
   boxHeight,
   boxWidth,
   paragraphText,
+  textBoxOf,
   type OcrParagraph,
   type PageLayout,
 } from '@/ocr/layout'
@@ -155,7 +156,10 @@ export async function renderPage(
     const text = paragraphText(paragraph).trim()
     if (
       !text ||
-      (paragraph.correctedText === undefined && paragraphConfidence(paragraph) < MIN_CONFIDENCE)
+      paragraph.ignored === true ||
+      (paragraph.correctedText === undefined &&
+        paragraph.textBox === undefined &&
+        paragraphConfidence(paragraph) < MIN_CONFIDENCE)
     ) {
       continue
     }
@@ -172,8 +176,12 @@ export async function renderPage(
 
     // Measure the free space around the paragraph on the original image, before erasing.
     // Only single lines (titles, labels) may grow sideways; body text keeps its column.
-    const extraWidth = paragraph.lines.length === 1 ? spaceRight(paragraph, layout, context) : 0
-    const extraHeight = spaceBelow(paragraph, layout, context)
+    // A text area placed by the reader is used exactly as it is.
+    const placed = paragraph.textBox !== undefined
+    const target = textBoxOf(paragraph)
+    const extraWidth =
+      !placed && paragraph.lines.length === 1 ? spaceRight(paragraph, layout, context) : 0
+    const extraHeight = placed ? 0 : spaceBelow(paragraph, layout, context)
 
     // 1. Erase the original text.
     const region = context.getImageData(x, y, width, height)
@@ -191,6 +199,7 @@ export async function renderPage(
     if (settings.plainBackground) {
       context.fillStyle = rgb(paper)
       context.fillRect(x, y, width, height)
+      if (placed) context.fillRect(target.x0, target.y0, boxWidth(target), boxHeight(target))
     } else {
       fillMasked(pixels, erase)
       context.putImageData(region, x, y)
@@ -205,8 +214,8 @@ export async function renderPage(
     }
     const fit = fitParagraph({
       text,
-      width: boxWidth(paragraph.box) + extraWidth,
-      height: boxHeight(paragraph.box),
+      width: boxWidth(target) + extraWidth,
+      height: boxHeight(target),
       extraHeight,
       fontSize: lineSize,
       minFontSize: Math.max(8, lineSize * 0.55),
@@ -224,11 +233,7 @@ export async function renderPage(
     context.fillStyle = rgb(textColor)
     context.textBaseline = 'alphabetic'
     fit.lines.forEach((line, index) => {
-      context.fillText(
-        line,
-        paragraph.box.x0,
-        paragraph.box.y0 + fit.fontSize * 0.9 + index * fit.lineHeight,
-      )
+      context.fillText(line, target.x0, target.y0 + fit.fontSize * 0.9 + index * fit.lineHeight)
     })
   }
 

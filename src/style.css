@@ -90,6 +90,23 @@ a {
   padding: 1rem 1.25rem 3rem;
 }
 
+.app-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1rem 1.25rem max(1.5rem, env(safe-area-inset-bottom));
+  font-size: 0.8rem;
+  color: var(--color-text-soft);
+}
+
+.app-footer a {
+  color: inherit;
+  font-weight: 400;
+}
+
 select {
   min-height: 44px;
   padding: 0 0.75rem;

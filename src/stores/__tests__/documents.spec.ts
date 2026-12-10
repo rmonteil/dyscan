@@ -143,6 +143,29 @@ describe('documents store', () => {
     expect(document?.pages[0]?.status).toBe('done')
   })
 
+  it('moves, ignores and restores a paragraph, and keeps it after a reload', async () => {
+    const store = useDocumentsStore()
+    const id = await store.createFromBatch(
+      [batchPage({ kind: 'image', fileName: 'a.jpg' })],
+      new Map(),
+    )
+    await store.processDocument(id)
+    const page = store.getDocument(id)?.pages[0]
+    const pageId = page?.id ?? ''
+    const box = { x0: 5, y0: 50, x1: 95, y1: 90 }
+
+    await store.adjustParagraph(id, pageId, 0, { textBox: box, ignored: true })
+    expect(page?.revision).toBe(1)
+    const fresh = reload()
+    const reloaded = (await fresh.loadDocument(id))?.pages[0]?.layout?.paragraphs[0]
+    expect(reloaded).toMatchObject({ textBox: box, ignored: true })
+
+    await fresh.adjustParagraph(id, pageId, 0, { textBox: null, ignored: false })
+    const restored = fresh.getDocument(id)?.pages[0]?.layout?.paragraphs[0]
+    expect(restored?.textBox).toBeUndefined()
+    expect(restored?.ignored).toBeUndefined()
+  })
+
   it('reads again a page that was interrupted', async () => {
     const store = useDocumentsStore()
     const id = await store.createFromBatch(

@@ -79,14 +79,19 @@
     "exporting": "Preparing the PDF… {done} of {total} pages",
     "exportError": "The PDF could not be created. Please try again.",
     "retry": "Try again",
-    "offline": "You are offline. Text recognition will resume when you are back online."
+    "offline": "You are offline. Text recognition will resume when you are back online.",
+    "ignoredParagraph": "Left as it is: “{text}”"
   },
   "editor": {
     "title": "Fix the text",
     "hint": "Correct any word that was misread. The page is redrawn with your text.",
     "label": "Paragraph text",
     "cancel": "Cancel",
-    "save": "Save"
+    "save": "Save",
+    "place": "Move the text",
+    "unplace": "Put the text back",
+    "ignore": "Leave this part as it is",
+    "rewrite": "Rewrite this part"
   },
   "settings": {
     "title": "Reading settings",
@@ -138,6 +143,9 @@
   "crop": {
     "title": "Crop page {number}",
     "hint": "Drag the corners, or focus one and use the arrow keys, to keep only the document.",
+    "apply": "Crop"
+  },
+  "area": {
     "corners": {
       "topLeft": "Top left corner",
       "topRight": "Top right corner",
@@ -145,7 +153,25 @@
       "bottomRight": "Bottom right corner"
     },
     "reset": "Reset",
-    "cancel": "Cancel",
-    "apply": "Crop"
+    "cancel": "Cancel"
+  },
+  "place": {
+    "title": "Move the text",
+    "hint": "Drag the area, or its corners, to where the text should be written. The original text is still erased.",
+    "apply": "Move"
+  },
+  "example": {
+    "title": "See the difference",
+    "hint": "Slide to compare a school worksheet before and after Dyscan.",
+    "before": "Before",
+    "after": "After",
+    "beforeAlt": "A school worksheet printed in small, tightly packed letters.",
+    "afterAlt": "The same worksheet rewritten by Dyscan in OpenDyslexic, with more space between letters and words.",
+    "slider": "Compare before and after",
+    "sliderValue": "{percent}% of the original page shown"
+  },
+  "footer": {
+    "privacy": "Privacy",
+    "source": "Open-source code on GitHub"
   }
 }

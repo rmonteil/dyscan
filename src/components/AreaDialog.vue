@@ -1,10 +1,21 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { clampCrop, FULL_CROP, MIN_CROP, type CropRect } from '@/lib/image'
+import { clampCrop, MIN_CROP, type CropRect } from '@/lib/image'
 
-/** The page to crop, or null when the dialog is closed. */
-const props = defineProps<{ imageUrl: string | null; pageNumber: number }>()
+/**
+ * Lets the reader choose an area of a page image with four corner handles, by touch, mouse
+ * or keyboard. Used to crop a page and to place a paragraph's text.
+ */
+const props = defineProps<{
+  /** The page image, or null when the dialog is closed. */
+  imageUrl: string | null
+  /** Area shown when the dialog opens. */
+  initial: CropRect
+  title: string
+  hint: string
+  applyLabel: string
+}>()
 const emit = defineEmits<{ apply: [rect: CropRect]; close: [] }>()
 
 type Corner = 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight'
@@ -15,7 +26,7 @@ const KEY_STEP = 0.01
 const { t } = useI18n()
 const dialog = useTemplateRef<HTMLDialogElement>('dialog')
 const frame = useTemplateRef<HTMLDivElement>('frame')
-const rect = ref<CropRect>({ ...FULL_CROP })
+const rect = ref<CropRect>({ ...props.initial })
 
 watch(
   () => props.imageUrl,
@@ -24,7 +35,7 @@ watch(
       dialog.value?.close()
       return
     }
-    rect.value = { ...FULL_CROP }
+    rect.value = { ...props.initial }
     dialog.value?.showModal()
   },
   { flush: 'post' },
@@ -68,13 +79,9 @@ function onPointerDown(event: PointerEvent): void {
 
 function onPointerMove(corner: Corner, event: PointerEvent): void {
   const target = event.currentTarget as HTMLElement
-  if (!target.hasPointerCapture(event.pointerId) || !frame.value) return
-  const bounds = frame.value.getBoundingClientRect()
-  moveCorner(
-    corner,
-    (event.clientX - bounds.left) / bounds.width,
-    (event.clientY - bounds.top) / bounds.height,
-  )
+  const point = framePoint(event)
+  if (!target.hasPointerCapture(event.pointerId) || !point) return
+  moveCorner(corner, point.x, point.y)
 }
 
 const KEY_MOVES: Readonly<Record<string, [number, number]>> = {
@@ -97,10 +104,46 @@ const cornerStyle = (corner: Corner) => {
   return { left: percent(point.x), top: percent(point.y) }
 }
 
-const isFull = computed(
+const unchanged = computed(
   () =>
-    rect.value.x === 0 && rect.value.y === 0 && rect.value.width === 1 && rect.value.height === 1,
+    rect.value.x === props.initial.x &&
+    rect.value.y === props.initial.y &&
+    rect.value.width === props.initial.width &&
+    rect.value.height === props.initial.height,
 )
+
+/** Where a drag of the whole area started, to move it. */
+let moveStart: { x: number; y: number; rect: CropRect } | null = null
+
+function framePoint(event: PointerEvent): { x: number; y: number } | null {
+  if (!frame.value) return null
+  const bounds = frame.value.getBoundingClientRect()
+  return {
+    x: (event.clientX - bounds.left) / bounds.width,
+    y: (event.clientY - bounds.top) / bounds.height,
+  }
+}
+
+function onAreaDown(event: PointerEvent): void {
+  const point = framePoint(event)
+  if (!point) return
+  ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+  moveStart = { ...point, rect: { ...rect.value } }
+}
+
+function onAreaMove(event: PointerEvent): void {
+  const point = framePoint(event)
+  if (!moveStart || !point) return
+  rect.value = clampCrop({
+    ...moveStart.rect,
+    x: moveStart.rect.x + point.x - moveStart.x,
+    y: moveStart.rect.y + point.y - moveStart.y,
+  })
+}
+
+function onAreaUp(): void {
+  moveStart = null
+}
 
 function apply(): void {
   emit('apply', { ...rect.value })
@@ -108,19 +151,22 @@ function apply(): void {
 </script>
 
 <template>
-  <dialog
-    ref="dialog"
-    class="crop-dialog"
-    :aria-label="t('crop.title', { number: pageNumber })"
-    @close="emit('close')"
-  >
+  <dialog ref="dialog" class="crop-dialog" :aria-label="title" @close="emit('close')">
     <form method="dialog" @submit.prevent="apply">
-      <h2>{{ t('crop.title', { number: pageNumber }) }}</h2>
-      <p class="hint">{{ t('crop.hint') }}</p>
+      <h2>{{ title }}</h2>
+      <p class="hint">{{ hint }}</p>
       <div v-if="imageUrl" ref="frame" class="frame">
         <div class="clip">
           <img :src="imageUrl" alt="" draggable="false" />
-          <div class="area" :style="area" data-testid="crop-area"></div>
+          <div
+            class="area"
+            :style="area"
+            data-testid="area"
+            @pointerdown="onAreaDown"
+            @pointermove="onAreaMove"
+            @pointerup="onAreaUp"
+            @pointercancel="onAreaUp"
+          ></div>
         </div>
         <button
           v-for="corner in CORNERS"
@@ -128,7 +174,7 @@ function apply(): void {
           type="button"
           class="handle"
           :style="cornerStyle(corner)"
-          :aria-label="t(`crop.corners.${corner}`)"
+          :aria-label="t(`area.corners.${corner}`)"
           :data-testid="`crop-${corner}`"
           @pointerdown="onPointerDown"
           @pointermove="onPointerMove(corner, $event)"
@@ -139,14 +185,14 @@ function apply(): void {
         <button
           type="button"
           class="button link"
-          :disabled="isFull"
-          @click="rect = { ...FULL_CROP }"
+          :disabled="unchanged"
+          @click="rect = { ...initial }"
         >
-          {{ t('crop.reset') }}
+          {{ t('area.reset') }}
         </button>
-        <button type="button" class="button" @click="emit('close')">{{ t('crop.cancel') }}</button>
-        <button type="submit" class="button primary" :disabled="isFull">
-          {{ t('crop.apply') }}
+        <button type="button" class="button" @click="emit('close')">{{ t('area.cancel') }}</button>
+        <button type="submit" class="button primary" :disabled="unchanged">
+          {{ applyLabel }}
         </button>
       </div>
     </form>
@@ -200,7 +246,8 @@ h2 {
   position: absolute;
   outline: 2px solid var(--color-accent);
   box-shadow: 0 0 0 100vmax rgb(0 0 0 / 50%);
-  pointer-events: none;
+  cursor: move;
+  touch-action: none;
 }
 
 .handle {

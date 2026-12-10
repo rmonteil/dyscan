@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { groupLinesIntoParagraphs, layoutText, unionBox, type OcrLine } from '@/ocr/layout'
+import {
+  estimateLineHeight,
+  groupLinesIntoParagraphs,
+  layoutText,
+  unionBox,
+  type OcrLine,
+} from '@/ocr/layout'
 
 function line(text: string, y0: number, height: number, x0 = 50, x1 = 500): OcrLine {
   return {
@@ -63,5 +69,22 @@ describe('layoutText', () => {
     expect(layoutText({ source: 'tesseract', width: 600, height: 800, paragraphs })).toBe(
       'Title\n\nfirst second',
     )
+  })
+})
+
+describe('estimateLineHeight', () => {
+  it('follows the x-height of the shortest word', () => {
+    // Body text at about 19px: short words are 9px tall, others 13 to 17px.
+    const body = [16, 11, 13, 13, 11, 13, 9, 9, 13, 13, 11, 9, 13, 17]
+    expect(estimateLineHeight(body, 17)).toBeCloseTo(19, 0)
+    // A 30px title without descenders.
+    expect(estimateLineHeight([20, 21, 14, 14], 21)).toBeCloseTo(29, 0)
+    // The same body size on a line with a single short word.
+    expect(estimateLineHeight([13, 17, 16, 13, 13, 9, 13], 17)).toBeCloseTo(19, 0)
+  })
+
+  it('ignores punctuation and falls back to the box height for short lines', () => {
+    expect(estimateLineHeight([3, 13, 13], 17)).toBe(17)
+    expect(estimateLineHeight([13], 17)).toBe(17)
   })
 })

@@ -10,13 +10,16 @@ const blocks = computed(() => {
     .flatMap((paragraph) => paragraph.lines.map((line) => line.lineHeight))
     .sort((a, b) => a - b)
   const median = heights[Math.floor(heights.length / 2)] ?? 0
-  return props.layout.paragraphs.map((paragraph, index) => {
+  return props.layout.paragraphs.flatMap((paragraph, index) => {
+    if (paragraph.ignored) return []
     const height = Math.max(...paragraph.lines.map((line) => line.lineHeight))
-    return {
-      key: index,
-      isHeading: median > 0 && height > median * 1.3,
-      text: paragraphText(paragraph),
-    }
+    return [
+      {
+        key: index,
+        isHeading: median > 0 && height > median * 1.3,
+        text: paragraphText(paragraph),
+      },
+    ]
   })
 })
 </script>

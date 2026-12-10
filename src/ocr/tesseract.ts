@@ -1,6 +1,11 @@
 import Tesseract from 'tesseract.js'
 import { OCR_LANGUAGES, ocrAssetPaths } from './assets'
-import { groupLinesIntoParagraphs, type OcrLine, type PageLayout } from './layout'
+import {
+  estimateLineHeight,
+  groupLinesIntoParagraphs,
+  type OcrLine,
+  type PageLayout,
+} from './layout'
 
 export type ProgressListener = (progress: number) => void
 
@@ -33,7 +38,10 @@ function toOcrLine(line: Line): OcrLine {
   return {
     text: line.text.trim(),
     box: { ...line.bbox },
-    lineHeight: line.rowAttributes.rowHeight || line.bbox.y1 - line.bbox.y0,
+    lineHeight: estimateLineHeight(
+      line.words.map((word) => word.bbox.y1 - word.bbox.y0),
+      line.bbox.y1 - line.bbox.y0,
+    ),
     confidence: line.confidence,
     words: line.words.map((word) => ({
       text: word.text,

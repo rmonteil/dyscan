@@ -29,6 +29,15 @@ export interface OcrParagraph {
   lines: OcrLine[]
   /** Text typed by the user to fix recognition mistakes; replaces the recognised lines. */
   correctedText?: string
+  /** Where the reader chose to place the rewritten text, instead of `box`. */
+  textBox?: Box
+  /** Set by the reader for text that is not worth rewriting (a misread drawing, a logo…). */
+  ignored?: boolean
+}
+
+/** Where the rewritten text of a paragraph goes. */
+export function textBoxOf(paragraph: OcrParagraph): Box {
+  return paragraph.textBox ?? paragraph.box
 }
 
 /** Text of a paragraph: the user's correction, or the recognised lines joined by spaces. */
@@ -71,6 +80,23 @@ export function unionBox(boxes: readonly Box[]): Box {
 /** Plain text of a page: lines joined by spaces, paragraphs by blank lines. */
 export function layoutText(layout: PageLayout): string {
   return layout.paragraphs.map(paragraphText).join('\n\n')
+}
+
+/** Height of a lowercase letter without ascender, as a share of the font size, in common fonts. */
+const X_HEIGHT_RATIO = 0.48
+
+/**
+ * Font size of a line of text, in pixels, from the heights of its words. Tesseract's own row
+ * height varies a lot between lines of the same size, but the shortest word of a line ("un",
+ * "a", "or") is x-height tall, which follows the font size closely. Lines with too few words
+ * fall back to their box height.
+ */
+export function estimateLineHeight(wordHeights: readonly number[], boxHeight: number): number {
+  // Very short marks (commas, dots) are not letters.
+  const heights = wordHeights.filter((height) => height >= boxHeight * 0.35)
+  if (heights.length < 3) return boxHeight
+  const estimate = Math.min(...heights) / X_HEIGHT_RATIO
+  return Math.min(Math.max(estimate, boxHeight * 0.75), boxHeight * 1.6)
 }
 
 /**
