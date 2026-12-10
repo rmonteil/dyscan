@@ -7,6 +7,7 @@ import type { Pixels } from '@/render/pixels'
 import {
   estimateLineHeight,
   groupLinesIntoParagraphs,
+  joinLineFragments,
   splitLine,
   type OcrLine,
   type PageLayout,
@@ -181,15 +182,11 @@ async function recognizeImage(
   try {
     const prepared = await prepareForOcr(image)
     const { data } = await worker.recognize(prepared.input, {}, { blocks: true })
-    const paragraphs = (data.blocks ?? []).flatMap((block) =>
-      block.paragraphs.flatMap((paragraph) =>
-        groupLinesIntoParagraphs(
-          paragraph.lines
-            .map((line) => toOcrLine(line, prepared))
-            .flatMap(splitLine)
-            .filter((line) => line.text.length > 0),
-        ),
-      ),
+    const read = (data.blocks ?? []).flatMap((block) =>
+      block.paragraphs.map((paragraph) => paragraph.lines.map((line) => toOcrLine(line, prepared))),
+    )
+    const paragraphs = joinLineFragments(read).flatMap((lines) =>
+      groupLinesIntoParagraphs(lines.flatMap(splitLine).filter((line) => line.text.length > 0)),
     )
     return { source: 'tesseract', width: size.width, height: size.height, paragraphs }
   } finally {

@@ -205,21 +205,36 @@ export function inkRows(
   if (x1 <= x0 || y1 <= y0) return { y0: box.y0, y1: box.y1 }
   const level = paper * INK_SHARE
   const counts: number[] = []
+  const lefts: number[] = []
+  const rights: number[] = []
   for (let y = y0; y < y1; y++) {
     let count = 0
-    for (let x = x0; x < x1; x++) if (luminance(data, (y * width + x) * 4) < level) count++
+    let left = x1
+    let right = x0
+    for (let x = x0; x < x1; x++) {
+      if (luminance(data, (y * width + x) * 4) >= level) continue
+      count++
+      left = Math.min(left, x)
+      right = Math.max(right, x + 1)
+    }
     counts.push(count)
+    lefts.push(left)
+    rights.push(right)
   }
   // Bands of inked rows; the letters are the band with the most ink.
-  const bands: { start: number; end: number; ink: number }[] = []
+  const bands: { start: number; end: number; ink: number; left: number; right: number }[] = []
   counts.forEach((count, index) => {
     if (count === 0) return
     const last = bands.at(-1)
+    const left = lefts[index] ?? x0
+    const right = rights[index] ?? x1
     if (last && index - last.end <= 2) {
       last.end = index + 1
       last.ink += count
+      last.left = Math.min(last.left, left)
+      last.right = Math.max(last.right, right)
     } else {
-      bands.push({ start: index, end: index + 1, ink: count })
+      bands.push({ start: index, end: index + 1, ink: count, left, right })
     }
   })
   const main = bands.reduce<(typeof bands)[number] | undefined>(
@@ -229,13 +244,19 @@ export function inkRows(
   if (!main) return { y0: box.y0, y1: box.y1 }
   let start = main.start
   let end = main.end
-  // Accents and dots sit a few pixels from their letter; a border or a speck is further.
-  const reach = Math.max(3, (main.end - main.start) * 0.35)
-  for (const band of [...bands].reverse()) {
-    if (band.end <= start && start - band.end <= reach) start = band.start
-  }
-  for (const band of bands) {
-    if (band.start >= end && band.start - end <= reach) end = band.end
-  }
+  // Accents and dots sit a few pixels from their letter, and are much smaller than it; a
+  // border or a speck is further, or larger, and a ruling runs across the whole word. Only
+  // the nearest band on each side may join.
+  const mainHeight = main.end - main.start
+  const reach = Math.max(3, mainHeight * 0.35)
+  const wordWidth = x1 - x0
+  const joins = (band: (typeof bands)[number], gap: number) =>
+    gap <= reach &&
+    band.end - band.start <= Math.max(3, mainHeight * 0.45) &&
+    !(wordWidth > mainHeight * 2 && band.right - band.left > wordWidth * 0.6)
+  const above = bands.filter((band) => band.end <= start).at(-1)
+  if (above && joins(above, start - above.end)) start = above.start
+  const below = bands.find((band) => band.start >= end)
+  if (below && joins(below, below.start - end)) end = below.end
   return { y0: y0 + start, y1: y0 + end }
 }

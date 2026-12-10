@@ -274,3 +274,23 @@ export function fillMasked(pixels: Pixels, mask: Uint8Array): void {
     pixels.data[i * 4 + 2] = base.color[i * 3 + 2] ?? 0
   }
 }
+
+/**
+ * Number of columns, counted from the left edge (or the right one), before the first one with
+ * ink in it: the free paper beside a word, up to a table border, a dotted line or other text.
+ * Faint marks, such as text showing through from the back, are not ink.
+ */
+export function freeColumns(pixels: Pixels, fromRight = false): number {
+  const { data, width, height } = pixels
+  const values = new Histogram()
+  for (let i = 0; i < width * height; i += 3) values.add(luminance(data, i * 4))
+  if (values.total === 0) return width
+  const ink = values.percentile(0.5) * 0.7
+  for (let step = 0; step < width; step++) {
+    const x = fromRight ? width - 1 - step : step
+    for (let y = 0; y < height; y++) {
+      if (luminance(data, (y * width + x) * 4) < ink) return step
+    }
+  }
+  return width
+}

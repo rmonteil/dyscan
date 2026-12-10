@@ -114,6 +114,32 @@ export function harmonizeSizes(sizes: readonly number[]): number[] {
   return result
 }
 
+/** Size of the body text of a page: the median size of its paragraphs. */
+export function bodySize(sizes: readonly number[]): number {
+  if (sizes.length === 0) return 0
+  const sorted = [...sizes].sort((a, b) => a - b)
+  return sorted[Math.floor(sorted.length / 2)] ?? 0
+}
+
+/**
+ * Sizes read from a photo vary by a quarter or more for the same printed size (a crooked
+ * line, a word with only tall letters). Paragraphs close enough to the body size are taken to
+ * be body text, so the page is rewritten at one even size; long lines, which are almost never
+ * headings, are given more leeway than short ones.
+ */
+export function snapToBody(
+  sizes: readonly number[],
+  wordCounts: readonly number[],
+  body: number,
+): number[] {
+  if (body <= 0) return [...sizes]
+  return sizes.map((size, index) => {
+    const long = (wordCounts[index] ?? 0) >= 8
+    const [low, high] = long ? [0.6, 1.6] : [0.7, 1.4]
+    return size >= body * low && size <= body * high ? body : size
+  })
+}
+
 /** Headings get the letter and word spacing of text at most this many times the body size. */
 const SPACING_CAP = 1.5
 

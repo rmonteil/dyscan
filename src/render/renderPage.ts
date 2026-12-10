@@ -13,6 +13,7 @@ import {
   fillMasked,
   inkColor,
   inkMask,
+  freeColumns,
   isBlank,
   medianColor,
   percentile,
@@ -30,7 +31,9 @@ import {
 } from './settings'
 import {
   fitParagraph,
+  bodySize as bodyTextSize,
   harmonizeSizes,
+  snapToBody,
   spacingBase,
   type FitRequest,
   type FitResult,
@@ -93,47 +96,40 @@ function spaceBelow(
 }
 
 /**
- * Free width to the right of a paragraph: up to the next paragraph on the same
- * rows or the page's right margin (mirroring the left one), over plain paper.
+ * Free width beside a single line, to the right or to the left: up to the first ink on the
+ * line's rows (a table border, a dotted line, other text), the next paragraph on the same rows,
+ * or the page's margin (mirroring the left one), less a small gap.
  */
-function spaceRight(
+function spaceBeside(
   paragraph: OcrParagraph,
   layout: PageLayout,
   context: CanvasRenderingContext2D,
+  side: 'left' | 'right',
+  lineSize: number,
 ): number {
   const { box } = paragraph
   const leftMargin = Math.min(...layout.paragraphs.map((other) => other.box.x0))
-  let limit = layout.width - leftMargin
+  let limit = side === 'right' ? layout.width - leftMargin : leftMargin
   for (const other of layout.paragraphs) {
     if (other === paragraph) continue
-    const sameRows = other.box.y0 < box.y1 && other.box.y1 > box.y0
-    if (sameRows && other.box.x0 >= box.x1 - 1)
+    if (other.box.y0 >= box.y1 || other.box.y1 <= box.y0) continue
+    if (side === 'right' && other.box.x0 >= box.x1 - 1)
       limit = Math.min(limit, other.box.x0 - leftMargin / 2)
-  }
-  const space = Math.max(0, limit - box.x1)
-  return regionIsBlank(context, box.x1 + 1, box.y0, space, boxHeight(box)) ? space : 0
-}
-
-/**
- * Free width to the left of a paragraph: from the previous paragraph on the same rows, or the
- * page's left margin, over plain paper.
- */
-function spaceLeft(
-  paragraph: OcrParagraph,
-  layout: PageLayout,
-  context: CanvasRenderingContext2D,
-): number {
-  const { box } = paragraph
-  const leftMargin = Math.min(...layout.paragraphs.map((other) => other.box.x0))
-  let limit = leftMargin
-  for (const other of layout.paragraphs) {
-    if (other === paragraph) continue
-    const sameRows = other.box.y0 < box.y1 && other.box.y1 > box.y0
-    if (sameRows && other.box.x1 <= box.x0 + 1)
+    if (side === 'left' && other.box.x1 <= box.x0 + 1)
       limit = Math.max(limit, other.box.x1 + leftMargin / 2)
   }
-  const space = Math.max(0, box.x0 - limit)
-  return regionIsBlank(context, box.x0 - space, box.y0, space - 1, boxHeight(box)) ? space : 0
+  const reach = Math.floor(side === 'right' ? limit - box.x1 : box.x0 - limit)
+  if (reach < 2) return 0
+  // The middle of the line's rows: clear of the borders above and below a table cell.
+  const top = Math.round(box.y0 + boxHeight(box) * 0.2)
+  const rows = Math.max(1, Math.round(boxHeight(box) * 0.6))
+  const x = side === 'right' ? Math.ceil(box.x1) + 1 : Math.floor(box.x0) - reach
+  const region = context.getImageData(x, top, reach, rows)
+  const free = freeColumns(
+    { data: region.data, width: region.width, height: region.height },
+    side === 'left',
+  )
+  return Math.max(0, free - lineSize * 0.3)
 }
 
 const rgb = ([r, g, b]: Rgb): string =>
@@ -215,6 +211,9 @@ export function shiftY(y: number, insertions: readonly PageInsertion[]): number 
   )
 }
 
+/** Share of the paragraphs of one size allowed to be written smaller than the others. */
+const CRAMPED_SHARE = 0.1
+
 interface Plan {
   paragraph: OcrParagraph
   text: string
@@ -279,7 +278,9 @@ export async function renderPage(
     return [{ paragraph, text, measured }]
   })
   // Paragraphs of the same original size are written at the same size.
-  const sizes = harmonizeSizes(candidates.map((candidate) => candidate.measured))
+  const wordCounts = candidates.map((candidate) => candidate.text.split(/\s+/).length)
+  const measured = candidates.map((candidate) => candidate.measured)
+  const sizes = harmonizeSizes(snapToBody(measured, wordCounts, bodyTextSize(measured)))
 
   interface Draft {
     paragraph: OcrParagraph
@@ -304,8 +305,12 @@ export async function renderPage(
     // Single lines may also grow to the left (centred sentences on a worksheet, a label
     // followed by a line to write on), rather than wrap onto the text below them.
     const singleLine = !placed && paragraph.lines.length === 1
-    const extraWidth = singleLine ? spaceRight(paragraph, layout, sourceContext) : 0
-    const extraLeft = singleLine ? spaceLeft(paragraph, layout, sourceContext) : 0
+    const extraWidth = singleLine
+      ? spaceBeside(paragraph, layout, sourceContext, 'right', lineSize)
+      : 0
+    const extraLeft = singleLine
+      ? spaceBeside(paragraph, layout, sourceContext, 'left', lineSize)
+      : 0
     const extraHeight = placed ? 0 : spaceBelow(paragraph, layout, sourceContext)
     const request: FitRequest = {
       text,
@@ -339,13 +344,17 @@ export async function renderPage(
     }
   })
 
-  // Within a group of the same size, every paragraph uses the size the most cramped one can
+  // Within a group of the same size, every paragraph uses the size the most cramped ones can
   // have (text areas placed by the reader do not count), so sizes stay even on the page.
-  const groupSize = new Map<number, number>()
+  // A few paragraphs with no room at all (a word squeezed between two others) do not make the
+  // whole page smaller: they shrink on their own.
+  const bests = new Map<number, number[]>()
   for (const draft of drafts) {
     if (draft.placed) continue
-    groupSize.set(draft.lineSize, Math.min(groupSize.get(draft.lineSize) ?? Infinity, draft.best))
+    bests.set(draft.lineSize, [...(bests.get(draft.lineSize) ?? []), draft.best])
   }
+  const groupSize = new Map<number, number>()
+  for (const [lineSize, values] of bests) groupSize.set(lineSize, percentile(values, CRAMPED_SHARE))
 
   const plans: Plan[] = []
   const insertions: PageInsertion[] = []
@@ -451,8 +460,14 @@ export async function renderPage(
 
     applyFont(context, lineSize, fit.fontSize)
     context.textBaseline = 'alphabetic'
+    // A single line is centred in the height of the original one: a crooked title has a tall
+    // box, and its text would otherwise rise to the top of it.
+    const centring =
+      !placed && fit.lines.length === 1
+        ? Math.max(0, (boxHeight(target) - fit.fontSize * 1.2) / 2)
+        : 0
     const baseline = (index: number) =>
-      target.y0 + targetDy + fit.fontSize * 0.9 + index * fit.lineHeight
+      target.y0 + targetDy + centring + fit.fontSize * 0.9 + index * fit.lineHeight
     if (settings.plainBackground && fit.lines.length > 0) {
       // Text that grew wider or taller than the original paragraph stays on the plain colour.
       const widest = Math.max(...fit.lines.map((line) => context.measureText(line).width))
