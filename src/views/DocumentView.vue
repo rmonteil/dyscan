@@ -1,24 +1,33 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PageText from '@/components/PageText.vue'
+import ParagraphEditor from '@/components/ParagraphEditor.vue'
+import RenderedPage from '@/components/RenderedPage.vue'
+import SettingsPanel from '@/components/SettingsPanel.vue'
+import { paragraphText } from '@/ocr/layout'
+import { FONT_FAMILIES } from '@/render/settings'
 import { useDocumentsStore } from '@/stores/documents'
+import { useSettingsStore } from '@/stores/settings'
 
 const props = defineProps<{ id: string }>()
 
+type ViewMode = 'image' | 'reading'
+
 const { t } = useI18n()
 const store = useDocumentsStore()
+const settingsStore = useSettingsStore()
 const document = computed(() => store.getDocument(props.id))
+const mode = ref<ViewMode>('image')
+const showSettings = ref(false)
+const editing = ref<{ pageId: string; paragraphIndex: number } | null>(null)
 
+const finished = (status: string) => status === 'done' || status === 'error'
 const doneCount = computed(
-  () =>
-    document.value?.pages.filter((page) => page.status === 'done' || page.status === 'error')
-      .length ?? 0,
+  () => document.value?.pages.filter((page) => finished(page.status)).length ?? 0,
 )
 const isProcessing = computed(
-  () =>
-    document.value?.pages.some((page) => page.status !== 'done' && page.status !== 'error') ??
-    false,
+  () => document.value?.pages.some((page) => !finished(page.status)) ?? false,
 )
 const overallProgress = computed(() => {
   const pages = document.value?.pages ?? []
@@ -26,35 +35,121 @@ const overallProgress = computed(() => {
   return pages.reduce((total, page) => total + page.progress, 0) / pages.length
 })
 
+const editingText = computed(() => {
+  if (!editing.value) return null
+  const { pageId, paragraphIndex } = editing.value
+  const page = document.value?.pages.find((candidate) => candidate.id === pageId)
+  const paragraph = page?.layout?.paragraphs[paragraphIndex]
+  return paragraph ? paragraphText(paragraph) : null
+})
+
+const readingStyle = computed(() => {
+  const s = settingsStore.settings
+  return {
+    fontFamily: FONT_FAMILIES[s.font],
+    fontSize: `${String(s.readingSize)}rem`,
+    letterSpacing: `${String(s.letterSpacing)}em`,
+    wordSpacing: `${String(s.wordSpacing)}em`,
+    lineHeight: String(s.lineSpacing + 0.3),
+  }
+})
+
+function saveCorrection(text: string): void {
+  if (editing.value) {
+    store.correctParagraph(props.id, editing.value.pageId, editing.value.paragraphIndex, text)
+  }
+  editing.value = null
+}
+
+function print(): void {
+  window.print()
+}
+
 onMounted(() => {
   if (document.value) void store.processDocument(props.id)
 })
 </script>
 
 <template>
-  <section v-if="document" class="document">
+  <section v-if="document" class="document" :class="`mode-${mode}`">
     <h1>{{ document.title || t('document.untitled') }}</h1>
 
-    <div v-if="isProcessing" class="progress" role="status">
-      <p>{{ t('document.reading', { done: doneCount, total: document.pages.length }) }}</p>
+    <div class="toolbar no-print">
+      <div class="tabs" role="group" :aria-label="t('document.view')">
+        <button
+          type="button"
+          class="button"
+          :class="{ primary: mode === 'image' }"
+          :aria-pressed="mode === 'image'"
+          @click="mode = 'image'"
+        >
+          {{ t('document.onImage') }}
+        </button>
+        <button
+          type="button"
+          class="button"
+          :class="{ primary: mode === 'reading' }"
+          :aria-pressed="mode === 'reading'"
+          @click="mode = 'reading'"
+        >
+          {{ t('document.reading') }}
+        </button>
+      </div>
+      <div class="actions">
+        <button
+          type="button"
+          class="button"
+          :aria-expanded="showSettings"
+          @click="showSettings = !showSettings"
+        >
+          {{ t('document.settings') }}
+        </button>
+        <button type="button" class="button" :disabled="isProcessing" @click="print">
+          {{ t('document.print') }}
+        </button>
+      </div>
+    </div>
+
+    <SettingsPanel v-if="showSettings" class="no-print" />
+
+    <div v-if="isProcessing" class="progress no-print" role="status">
+      <p>{{ t('document.readingProgress', { done: doneCount, total: document.pages.length }) }}</p>
       <progress :value="overallProgress" max="1" :aria-label="t('document.progress')"></progress>
     </div>
+
+    <p v-if="mode === 'image' && !isProcessing" class="hint no-print">
+      {{ t('document.editHint') }}
+    </p>
 
     <article
       v-for="(page, index) in document.pages"
       :key="page.id"
       class="page"
+      :class="`theme-${settingsStore.settings.theme}`"
       :aria-label="t('document.pageLabel', { number: index + 1 })"
       data-testid="document-page"
     >
-      <p class="page-number">{{ t('document.pageLabel', { number: index + 1 }) }}</p>
-      <PageText v-if="page.layout" :layout="page.layout" />
+      <p class="page-number no-print">{{ t('document.pageLabel', { number: index + 1 }) }}</p>
+      <template v-if="page.layout">
+        <RenderedPage
+          v-if="mode === 'image'"
+          :image="page.image"
+          :layout="page.layout"
+          :revision="page.revision"
+          :settings="settingsStore.settings"
+          :page-number="index + 1"
+          @edit="editing = { pageId: page.id, paragraphIndex: $event }"
+        />
+        <PageText v-else :layout="page.layout" :style="readingStyle" />
+        <p v-if="page.layout.paragraphs.length === 0" class="pending">
+          {{ t('document.noText') }}
+        </p>
+      </template>
       <p v-else-if="page.status === 'error'" class="error">{{ t('document.pageError') }}</p>
       <p v-else class="pending">{{ t('document.pagePending') }}</p>
-      <p v-if="page.layout && page.layout.paragraphs.length === 0" class="pending">
-        {{ t('document.noText') }}
-      </p>
     </article>
+
+    <ParagraphEditor :text="editingText" @save="saveCorrection" @close="editing = null" />
   </section>
 
   <section v-else>
@@ -64,27 +159,75 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.tabs,
+.actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
 .progress progress {
   width: 100%;
   height: 0.75rem;
 }
 
 .page {
-  margin: 1.5rem 0;
+  margin: 1.25rem 0;
+}
+
+.mode-reading .page {
   padding: 1rem 1.25rem;
   border-radius: 0.75rem;
-  background: color-mix(in srgb, var(--color-text) 5%, transparent);
+}
+
+.mode-reading .theme-cream {
+  background: #fdf3d8;
+  color: #1f1f1f;
+}
+
+.mode-reading .theme-white {
+  background: #fff;
+  color: #111;
+}
+
+.mode-reading .theme-dark {
+  background: #1e1e1e;
+  color: #f0ead6;
 }
 
 .page-number {
-  margin: 0;
+  margin: 0 0 0.5rem;
   font-size: 0.85rem;
   font-weight: 600;
   opacity: 0.7;
 }
 
+.hint,
 .pending,
 .error {
+  font-size: 0.95rem;
   opacity: 0.8;
+}
+
+@media print {
+  .document h1 {
+    display: none;
+  }
+
+  .mode-image .page {
+    margin: 0;
+    break-after: page;
+  }
+
+  .mode-reading .page {
+    break-after: page;
+  }
 }
 </style>

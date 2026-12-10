@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { PageLayout } from '@/ocr/layout'
+import { paragraphText, type PageLayout } from '@/ocr/layout'
 
 const props = defineProps<{ layout: PageLayout }>()
 
@@ -15,7 +15,7 @@ const blocks = computed(() => {
     return {
       key: index,
       isHeading: median > 0 && height > median * 1.3,
-      text: paragraph.lines.map((line) => line.text).join(' '),
+      text: paragraphText(paragraph),
     }
   })
 })

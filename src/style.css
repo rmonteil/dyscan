@@ -94,3 +94,24 @@ select:focus-visible {
   outline: 3px solid #f2b84b;
   outline-offset: 2px;
 }
+
+@media print {
+  @page {
+    margin: 0;
+  }
+
+  :root {
+    background: #fff;
+    color: #000;
+  }
+
+  .app-header,
+  .no-print {
+    display: none !important;
+  }
+
+  .app-main {
+    max-width: none;
+    padding: 0;
+  }
+}
