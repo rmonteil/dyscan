@@ -9,7 +9,7 @@ function solid(width: number, height: number, rgb: [number, number, number]) {
   return { data, width, height }
 }
 
-const none = { brightness: 0, contrast: 0, grayscale: false, tint: null }
+const none = { brightness: 0, contrast: 0, grayscale: false, darkPage: false, tint: null }
 
 describe('applyPageFilters', () => {
   it('leaves the page alone without filters', () => {
@@ -32,6 +32,15 @@ describe('applyPageFilters', () => {
     applyPageFilters(pixels, { ...none, tint: [170, 210, 255] })
     expect(pixels.data[2]).toBe(255)
     expect(pixels.data[0]).toBeLessThan(255)
+  })
+
+  it('turns white paper dark and black ink light on a dark page', () => {
+    const paper = solid(1, 1, [255, 255, 255])
+    applyPageFilters(paper, { ...none, darkPage: true })
+    expect(Array.from(paper.data.slice(0, 3))).toEqual([31, 35, 48])
+    const ink = solid(1, 1, [0, 0, 0])
+    applyPageFilters(ink, { ...none, darkPage: true })
+    expect(Array.from(ink.data.slice(0, 3))).toEqual([237, 230, 214])
   })
 
   it('lightens and strengthens contrast', () => {

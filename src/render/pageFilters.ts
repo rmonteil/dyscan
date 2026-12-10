@@ -10,16 +10,26 @@ export interface PageFilters {
   /** From -0.5 (softer) to 0.5 (stronger). */
   contrast: number
   grayscale: boolean
+  /** Dark page: light paper turns dark and dark ink turns light, colours keep their hue. */
+  darkPage: boolean
   /** Coloured overlay, as a coloured reading sheet would give: an RGB colour, or null. */
   tint: readonly [number, number, number] | null
 }
+
+/** Darkest and lightest colours of a dark page: #1f2330 paper and #ede6d6 text. */
+const DARK_FLOOR = [31, 35, 48] as const
+const DARK_RANGE = [237 - 31, 230 - 35, 214 - 48] as const
 
 /** How strongly the tint colours the page, as a transparent coloured sheet would. */
 const TINT_STRENGTH = 0.55
 
 export function hasFilters(filters: PageFilters): boolean {
   return (
-    filters.brightness !== 0 || filters.contrast !== 0 || filters.grayscale || filters.tint !== null
+    filters.brightness !== 0 ||
+    filters.contrast !== 0 ||
+    filters.grayscale ||
+    filters.darkPage ||
+    filters.tint !== null
   )
 }
 
@@ -39,6 +49,14 @@ export function applyPageFilters(pixels: Pixels, filters: PageFilters): void {
       r = grey
       g = grey
       b = grey
+    }
+    if (filters.darkPage) {
+      // Flip the lightness only (keeping each colour's offset from grey, so its hue), then
+      // map white to a soft dark blue rather than pure black (BDA: avoid pure black/white).
+      const shift = 255 - 2 * (0.299 * r + 0.587 * g + 0.114 * b)
+      r = DARK_FLOOR[0] + (Math.min(255, Math.max(0, r + shift)) * DARK_RANGE[0]) / 255
+      g = DARK_FLOOR[1] + (Math.min(255, Math.max(0, g + shift)) * DARK_RANGE[1]) / 255
+      b = DARK_FLOOR[2] + (Math.min(255, Math.max(0, b + shift)) * DARK_RANGE[2]) / 255
     }
     r = (r - 128) * gain + 128 + lighten
     g = (g - 128) * gain + 128 + lighten

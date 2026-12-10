@@ -44,6 +44,9 @@ export const PAGE_TINT_VALUES: Record<Exclude<PageTint, 'none'>, [number, number
   lilac: [215, 195, 255],
 }
 
+export { TEXT_COLORINGS, type TextColoring } from './coloring'
+import { TEXT_COLORINGS, type TextColoring } from './coloring'
+
 export interface ReadingSettings {
   font: ReadingFont
   /** Extra space between letters, in em. */
@@ -66,10 +69,14 @@ export interface ReadingSettings {
   brightness: number
   /** Whole-page contrast, from -0.5 to 0.5. */
   contrast: number
+  /** Show the whole page dark, with light text. */
+  darkPage: boolean
   /** Show the whole page in grey levels. */
   grayscale: boolean
   /** Remove shadows and yellowed paper from photos ("scan" look). */
   cleanPaper: boolean
+  /** Colouring of words, confusable letters or syllables, to help decoding. */
+  textColoring: TextColoring
   /** Speed of reading aloud, 1 being the voice's normal speed. */
   speechRate: number
   /** Keep the text at its original size, making the page taller where it no longer fits. */
@@ -92,8 +99,10 @@ export const DEFAULT_SETTINGS: ReadingSettings = {
   pageTint: 'none',
   brightness: 0,
   contrast: 0,
+  darkPage: false,
   grayscale: false,
   cleanPaper: false,
+  textColoring: 'none',
   speechRate: 0.9,
   keepTextSize: true,
   readingSize: 1.25,
@@ -142,8 +151,10 @@ export function parseSettings(raw: unknown): ReadingSettings {
     pageTint: isOneOf(PAGE_TINTS, value.pageTint) ? value.pageTint : d.pageTint,
     brightness: numberIn(value.brightness, -0.5, 0.5, d.brightness),
     contrast: numberIn(value.contrast, -0.5, 0.5, d.contrast),
+    darkPage: typeof value.darkPage === 'boolean' ? value.darkPage : d.darkPage,
     grayscale: typeof value.grayscale === 'boolean' ? value.grayscale : d.grayscale,
     cleanPaper: typeof value.cleanPaper === 'boolean' ? value.cleanPaper : d.cleanPaper,
+    textColoring: isOneOf(TEXT_COLORINGS, value.textColoring) ? value.textColoring : d.textColoring,
     speechRate: numberIn(value.speechRate, 0.5, 1.5, d.speechRate),
     keepTextSize: typeof value.keepTextSize === 'boolean' ? value.keepTextSize : d.keepTextSize,
     readingSize: numberIn(value.readingSize, 0.875, 2.5, d.readingSize),
