@@ -1,0 +1,36 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.6;
+  background: #fdf8ec;
+  color: #1f1f1f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    background: #1c1b19;
+    color: #ece8df;
+  }
+}
+
+body {
+  margin: 0;
+}
+
+.home {
+  max-width: 36rem;
+  margin: 0 auto;
+  padding: 3rem 1.25rem;
+}
+
+.tagline {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.language {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 1rem;
+}

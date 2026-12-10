@@ -1,0 +1,51 @@
+# Dyscan
+
+Dyscan is a free, mobile-first web app that helps dyslexic readers. Take a photo of a document or import a batch of images and PDFs: Dyscan finds the text, erases it and redraws it in place in a dyslexia-friendly font (OpenDyslexic, Lexend, Atkinson Hyperlegible), keeping the original layout and pictures. Documents can be printed, saved as PDF, shared and kept in a history.
+
+- **No account required.** Everything runs and stays on your device. Signing in (email magic link or Google) only syncs your documents across devices.
+- **No AI services, no cost.** Text recognition runs in the browser with open-source tools (Tesseract.js, OpenCV.js, pdf.js).
+- **English and French** interface.
+
+Live at [dyscan.robinmonteil.fr](https://dyscan.robinmonteil.fr) (under construction).
+
+## Tech stack
+
+- Vue 3, TypeScript (strict), Vite, vue-i18n
+- On-device OCR and rendering: Tesseract.js, OpenCV.js, pdf.js, Canvas
+- Local storage: IndexedDB (Dexie)
+- Sync: Supabase (Postgres with row-level security, Storage, Auth), Resend for sign-in emails
+- Hosting: Netlify
+
+## Roadmap
+
+| Milestone | Scope |
+| --- | --- |
+| 0. Foundation | Project setup, CI, i18n, PWA shell, deployment |
+| 1. Capture | Camera and batch import of images and PDFs |
+| 2. OCR | On-device text recognition with positions, in-place rewrite prototype |
+| 3. Rendering | Erase and redraw text on the original image, reading view, print |
+| 4. Local history | **MVP**: history, search, settings |
+| 5. Accounts and sync | Magic link, Google sign-in, Supabase sync |
+| 6. Sharing and export | PDF export, native share, expiring public links |
+| 7. Polish | Accessibility audit, offline mode, open-source release |
+
+## Getting started
+
+Requirements: Node.js 22 or later.
+
+```sh
+npm install
+npm run dev        # start the dev server
+npm run build      # type-check and build for production
+npm run preview    # serve the production build
+```
+
+Copy `.env.example` to `.env.local` when you need the Supabase settings (milestone 5 onwards). Never commit secrets.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE)
