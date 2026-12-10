@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fitParagraph, wrapText, type Measure } from '@/render/textFit'
+import { fitParagraph, wrapText, type Measure, harmonizeSizes } from '@/render/textFit'
 
 /** Every character is 0.5 em wide. */
 const measure: Measure = (text, fontSize) => text.length * fontSize * 0.5
@@ -57,5 +57,16 @@ describe('fitParagraph', () => {
     const result = fitParagraph({ ...base, height: 5, minFontSize: 12 })
     expect(result.fontSize).toBe(12)
     expect(result.fits).toBe(false)
+  })
+})
+
+describe('harmonizeSizes', () => {
+  it('gives close sizes the same value and keeps different sizes apart', () => {
+    const sizes = harmonizeSizes([30, 33, 31, 60, 58, 14])
+    expect(sizes[0]).toBe(sizes[1])
+    expect(sizes[1]).toBe(sizes[2])
+    expect(sizes[3]).toBe(sizes[4])
+    expect(sizes[0]).not.toBe(sizes[3])
+    expect(sizes[5]).toBe(14)
   })
 })
