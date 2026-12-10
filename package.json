@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Mobile-first web app that rewrites the text of photographed or imported documents in a dyslexia-friendly font.",
-  "license": "MIT",
+  "license": "GPL-3.0-or-later",
   "engines": {
     "node": ">=22"
   },

@@ -55,4 +55,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-[MIT](LICENSE)
+Dyscan is free software: you can redistribute it and/or modify it under the terms of the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+Copyright (C) 2026 Robin Monteil
+
+The bundled reading fonts (OpenDyslexic, Lexend, Atkinson Hyperlegible Next) keep their own license, the SIL Open Font License 1.1. Other dependencies keep their own licenses (MIT, Apache-2.0, BSD, ISC), all compatible with the GPL.

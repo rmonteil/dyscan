@@ -21,6 +21,10 @@ Thanks for your interest in Dyscan! Contributions of all kinds are welcome: bug 
 
 Use short, imperative messages in English, for example `Add batch image import`.
 
+## License
+
+By contributing, you agree that your contributions are licensed under the [GNU General Public License v3.0 or later](LICENSE). Only add dependencies whose license is compatible with the GPL v3 (for example MIT, BSD, ISC, Apache-2.0, MPL-2.0, LGPL), and fonts under the SIL Open Font License.
+
 ## Reporting issues
 
 Open a GitHub issue with steps to reproduce, the expected and actual behavior, and your device and browser. Please do not attach documents containing personal data.
