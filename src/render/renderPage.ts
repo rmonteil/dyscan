@@ -18,8 +18,10 @@ import {
   percentile,
   type Rgb,
 } from './pixels'
+import { applyPageFilters, cleanPaper, hasFilters, type PageFilters } from './pageFilters'
 import {
   FONT_FAMILIES,
+  PAGE_TINT_VALUES,
   PAPER_COLOR_VALUES,
   STRIPE_COLORS,
   TEXT_COLOR_VALUES,
@@ -178,6 +180,11 @@ export async function renderPage(
   if (!sourceContext) throw new Error('Canvas 2D is not available')
   sourceContext.drawImage(bitmap, 0, 0, layout.width, layout.height)
   bitmap.close()
+  if (settings.cleanPaper) {
+    const whole = sourceContext.getImageData(0, 0, layout.width, layout.height)
+    cleanPaper(whole)
+    sourceContext.putImageData(whole, 0, 0)
+  }
 
   const bodySize = medianLineHeight(layout.paragraphs)
   const fontFor = (lineSize: number, size: number) => {
@@ -343,6 +350,18 @@ export async function renderPage(
     fit.lines.forEach((line, index) => {
       context.fillText(line, target.x0, baseline(index))
     })
+  }
+
+  const filters: PageFilters = {
+    brightness: settings.brightness,
+    contrast: settings.contrast,
+    grayscale: settings.grayscale,
+    tint: settings.pageTint === 'none' ? null : PAGE_TINT_VALUES[settings.pageTint],
+  }
+  if (hasFilters(filters)) {
+    const whole = context.getImageData(0, 0, canvas.width, canvas.height)
+    applyPageFilters(whole, filters)
+    context.putImageData(whole, 0, 0)
   }
 
   return {

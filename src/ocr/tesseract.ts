@@ -1,5 +1,6 @@
 import Tesseract from 'tesseract.js'
 import { normalizeImage, type EncodedImage } from '@/lib/image'
+import { cleanPaper } from '@/render/pageFilters'
 import { OCR_LANGUAGES, ocrAssetPaths } from './assets'
 import {
   estimateLineHeight,
@@ -103,6 +104,29 @@ export async function recognizeWithTesseract(
   return best
 }
 
+/**
+ * Evens out shadows and uneven lighting before reading: Tesseract separates ink from paper
+ * with one threshold for the whole page, which loses the text in the shaded part of a photo.
+ */
+async function prepareForOcr(image: Blob): Promise<HTMLCanvasElement | Blob> {
+  try {
+    const bitmap = await createImageBitmap(image)
+    const canvas = document.createElement('canvas')
+    canvas.width = bitmap.width
+    canvas.height = bitmap.height
+    const context = canvas.getContext('2d', { willReadFrequently: true })
+    if (!context) return image
+    context.drawImage(bitmap, 0, 0)
+    bitmap.close()
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
+    cleanPaper(pixels)
+    context.putImageData(pixels, 0, 0)
+    return canvas
+  } catch {
+    return image
+  }
+}
+
 async function recognizeImage(
   image: Blob,
   size: { width: number; height: number },
@@ -111,7 +135,7 @@ async function recognizeImage(
   const worker = await getWorker()
   currentListener = onProgress
   try {
-    const { data } = await worker.recognize(image, {}, { blocks: true })
+    const { data } = await worker.recognize(await prepareForOcr(image), {}, { blocks: true })
     const paragraphs = (data.blocks ?? []).flatMap((block) =>
       block.paragraphs.flatMap((paragraph) =>
         groupLinesIntoParagraphs(

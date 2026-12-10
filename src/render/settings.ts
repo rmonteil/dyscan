@@ -31,6 +31,19 @@ export const PAPER_COLOR_VALUES: Record<Exclude<PaperColor, 'original'>, string>
   white: '#fffdf7',
 }
 
+/** Coloured overlays for the whole page, like coloured reading sheets. */
+export const PAGE_TINTS = ['none', 'yellow', 'peach', 'rose', 'blue', 'green', 'lilac'] as const
+export type PageTint = (typeof PAGE_TINTS)[number]
+
+export const PAGE_TINT_VALUES: Record<Exclude<PageTint, 'none'>, [number, number, number]> = {
+  yellow: [255, 236, 140],
+  peach: [255, 204, 160],
+  rose: [255, 190, 205],
+  blue: [170, 210, 255],
+  green: [190, 240, 190],
+  lilac: [215, 195, 255],
+}
+
 export interface ReadingSettings {
   font: ReadingFont
   /** Extra space between letters, in em. */
@@ -47,6 +60,16 @@ export interface ReadingSettings {
   paperColor: PaperColor
   /** Tint every other line in two colours, so the eye does not skip or repeat a line. */
   lineStripes: boolean
+  /** Whole-page overlay colour. */
+  pageTint: PageTint
+  /** Whole-page brightness, from -0.5 to 0.5. */
+  brightness: number
+  /** Whole-page contrast, from -0.5 to 0.5. */
+  contrast: number
+  /** Show the whole page in grey levels. */
+  grayscale: boolean
+  /** Remove shadows and yellowed paper from photos ("scan" look). */
+  cleanPaper: boolean
   /** Keep the text at its original size, making the page taller where it no longer fits. */
   keepTextSize: boolean
   /** Text size in the reading view, in rem. */
@@ -64,6 +87,11 @@ export const DEFAULT_SETTINGS: ReadingSettings = {
   textColor: 'original',
   paperColor: 'original',
   lineStripes: false,
+  pageTint: 'none',
+  brightness: 0,
+  contrast: 0,
+  grayscale: false,
+  cleanPaper: false,
   keepTextSize: true,
   readingSize: 1.25,
   theme: 'cream',
@@ -108,6 +136,11 @@ export function parseSettings(raw: unknown): ReadingSettings {
     textColor: isOneOf(TEXT_COLORS, value.textColor) ? value.textColor : d.textColor,
     paperColor: isOneOf(PAPER_COLORS, value.paperColor) ? value.paperColor : d.paperColor,
     lineStripes: typeof value.lineStripes === 'boolean' ? value.lineStripes : d.lineStripes,
+    pageTint: isOneOf(PAGE_TINTS, value.pageTint) ? value.pageTint : d.pageTint,
+    brightness: numberIn(value.brightness, -0.5, 0.5, d.brightness),
+    contrast: numberIn(value.contrast, -0.5, 0.5, d.contrast),
+    grayscale: typeof value.grayscale === 'boolean' ? value.grayscale : d.grayscale,
+    cleanPaper: typeof value.cleanPaper === 'boolean' ? value.cleanPaper : d.cleanPaper,
     keepTextSize: typeof value.keepTextSize === 'boolean' ? value.keepTextSize : d.keepTextSize,
     readingSize: numberIn(value.readingSize, 0.875, 2.5, d.readingSize),
     theme: isOneOf(READING_THEMES, value.theme) ? value.theme : d.theme,

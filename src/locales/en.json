@@ -164,7 +164,22 @@
       "navy": "Navy blue",
       "brown": "Brown"
     },
-    "lineStripes": "Colour every other line (helps not to skip a line)"
+    "lineStripes": "Colour every other line (helps not to skip a line)",
+    "wholePage": "Whole page",
+    "cleanPaper": "Clean up the photo (removes shadows and yellowed paper)",
+    "pageTint": "Coloured overlay",
+    "pageTints": {
+      "none": "None",
+      "yellow": "Yellow",
+      "peach": "Peach",
+      "rose": "Rose",
+      "blue": "Blue",
+      "green": "Green",
+      "lilac": "Lilac"
+    },
+    "brightness": "Brightness",
+    "contrast": "Contrast",
+    "grayscale": "Grey levels"
   },
   "history": {
     "title": "Your documents",

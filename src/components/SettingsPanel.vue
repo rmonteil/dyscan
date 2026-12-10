@@ -6,6 +6,8 @@ import { BUILT_IN_PRESET_IDS, BUILT_IN_PRESETS, matchesPreset } from '@/render/p
 import {
   FONT_FAMILIES,
   FONT_LABELS,
+  PAGE_TINT_VALUES,
+  PAGE_TINTS,
   PAPER_COLOR_VALUES,
   PAPER_COLORS,
   READING_FONTS,
@@ -216,6 +218,49 @@ function save(): void {
       <span>{{ t('settings.keepTextSize') }}</span>
     </label>
 
+    <h3>{{ t('settings.wholePage') }}</h3>
+    <label class="choice">
+      <input v-model="store.settings.cleanPaper" type="checkbox" />
+      <span>{{ t('settings.cleanPaper') }}</span>
+    </label>
+    <fieldset>
+      <legend>{{ t('settings.pageTint') }}</legend>
+      <label v-for="tint in PAGE_TINTS" :key="tint" class="choice swatch">
+        <input v-model="store.settings.pageTint" type="radio" name="page-tint" :value="tint" />
+        <span
+          class="dot"
+          :class="{ none: tint === 'none' }"
+          :style="tint === 'none' ? {} : { background: `rgb(${PAGE_TINT_VALUES[tint].join(' ')})` }"
+          aria-hidden="true"
+        ></span>
+        <span>{{ t(`settings.pageTints.${tint}`) }}</span>
+      </label>
+    </fieldset>
+    <label class="range">
+      <span>{{ t('settings.brightness') }}</span>
+      <input
+        v-model.number="store.settings.brightness"
+        type="range"
+        min="-0.5"
+        max="0.5"
+        step="0.05"
+      />
+    </label>
+    <label class="range">
+      <span>{{ t('settings.contrast') }}</span>
+      <input
+        v-model.number="store.settings.contrast"
+        type="range"
+        min="-0.5"
+        max="0.5"
+        step="0.05"
+      />
+    </label>
+    <label class="choice">
+      <input v-model="store.settings.grayscale" type="checkbox" />
+      <span>{{ t('settings.grayscale') }}</span>
+    </label>
+
     <h3>{{ t('settings.readingView') }}</h3>
     <label class="range">
       <span>{{ t('settings.readingSize') }}</span>
@@ -282,6 +327,10 @@ legend {
   height: 1.4rem;
   border: 2px solid var(--color-line);
   border-radius: 50%;
+}
+
+.dot.none {
+  background: linear-gradient(135deg, #fff 45%, #b42318 45% 55%, #fff 55%);
 }
 
 .dot.original {
