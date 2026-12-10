@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AddPagesButtons from '@/components/AddPagesButtons.vue'
+import DocumentHistory from '@/components/DocumentHistory.vue'
 import { useBatchStore } from '@/stores/batch'
 
 const { t } = useI18n()
@@ -19,7 +20,11 @@ async function onFiles(files: File[]): Promise<void> {
     <h1 class="tagline">{{ t('home.tagline') }}</h1>
     <p>{{ t('home.intro') }}</p>
     <AddPagesButtons @files="onFiles" />
-    <p class="privacy">{{ t('home.privacy') }}</p>
+    <p class="privacy">
+      {{ t('home.privacy') }}
+      <RouterLink :to="{ name: 'privacy' }">{{ t('home.privacyLink') }}</RouterLink>
+    </p>
+    <DocumentHistory />
   </section>
 </template>
 

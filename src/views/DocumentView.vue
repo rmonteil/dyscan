@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import PageText from '@/components/PageText.vue'
 import ParagraphEditor from '@/components/ParagraphEditor.vue'
 import RenderedPage from '@/components/RenderedPage.vue'
@@ -15,9 +16,11 @@ const props = defineProps<{ id: string }>()
 type ViewMode = 'image' | 'reading'
 
 const { t } = useI18n()
+const router = useRouter()
 const store = useDocumentsStore()
 const settingsStore = useSettingsStore()
 const document = computed(() => store.getDocument(props.id))
+const loaded = ref(false)
 const mode = ref<ViewMode>('image')
 const showSettings = ref(false)
 const editing = ref<{ pageId: string; paragraphIndex: number } | null>(null)
@@ -56,18 +59,36 @@ const readingStyle = computed(() => {
 
 function saveCorrection(text: string): void {
   if (editing.value) {
-    store.correctParagraph(props.id, editing.value.pageId, editing.value.paragraphIndex, text)
+    void store.correctParagraph(props.id, editing.value.pageId, editing.value.paragraphIndex, text)
   }
   editing.value = null
+}
+
+function rename(): void {
+  const title = window.prompt(t('document.renamePrompt'), document.value?.title ?? '')
+  if (title !== null) void store.renameDocument(props.id, title)
+}
+
+async function remove(): Promise<void> {
+  if (!window.confirm(t('document.deleteConfirm'))) return
+  await store.deleteDocument(props.id)
+  await router.push({ name: 'home' })
 }
 
 function print(): void {
   window.print()
 }
 
-onMounted(() => {
-  if (document.value) void store.processDocument(props.id)
-})
+watch(
+  () => props.id,
+  async (id) => {
+    loaded.value = false
+    const found = await store.loadDocument(id)
+    loaded.value = true
+    if (found) void store.processDocument(id)
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -107,6 +128,8 @@ onMounted(() => {
         <button type="button" class="button" :disabled="isProcessing" @click="print">
           {{ t('document.print') }}
         </button>
+        <button type="button" class="button" @click="rename">{{ t('document.rename') }}</button>
+        <button type="button" class="button" @click="remove">{{ t('document.delete') }}</button>
       </div>
     </div>
 
@@ -152,6 +175,8 @@ onMounted(() => {
     <ParagraphEditor :text="editingText" @save="saveCorrection" @close="editing = null" />
   </section>
 
+  <p v-else-if="!loaded" role="status">{{ t('document.loading') }}</p>
+
   <section v-else>
     <h1>{{ t('document.notFound') }}</h1>
     <RouterLink to="/">{{ t('notFound.backHome') }}</RouterLink>
@@ -170,6 +195,7 @@ onMounted(() => {
 .tabs,
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }
 

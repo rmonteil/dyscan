@@ -5,7 +5,8 @@
   "home": {
     "tagline": "Transformez n'importe quel document en version adaptée aux dyslexiques.",
     "intro": "Prenez des photos ou importez des images et des PDF. Dyscan réécrira leur texte dans une police pensée pour les lecteurs dyslexiques.",
-    "privacy": "Vos documents restent sur votre appareil. Aucun compte nécessaire."
+    "privacy": "Vos documents restent sur votre appareil. Aucun compte nécessaire.",
+    "privacyLink": "Comment vos données sont traitées"
   },
   "notFound": {
     "title": "Page introuvable",
@@ -52,7 +53,12 @@
     "rendering": "Préparation de la page…",
     "renderError": "Impossible de redessiner cette page.",
     "editParagraph": "Modifier le paragraphe « {text} »",
-    "overflow": "Un paragraphe est trop long pour sa place : ouvrez la vue Lecture pour le lire confortablement. | {n} paragraphes sont trop longs pour leur place : ouvrez la vue Lecture pour les lire confortablement."
+    "overflow": "Un paragraphe est trop long pour sa place : ouvrez la vue Lecture pour le lire confortablement. | {n} paragraphes sont trop longs pour leur place : ouvrez la vue Lecture pour les lire confortablement.",
+    "loading": "Ouverture du document…",
+    "rename": "Renommer",
+    "renamePrompt": "Nouveau nom pour ce document",
+    "delete": "Supprimer",
+    "deleteConfirm": "Supprimer ce document de cet appareil ? Cette action est définitive."
   },
   "editor": {
     "title": "Corriger le texte",
@@ -77,5 +83,35 @@
       "dark": "Sombre"
     },
     "reset": "Réinitialiser les réglages"
+  },
+  "history": {
+    "title": "Vos documents",
+    "search": "Rechercher dans vos documents",
+    "pages": "aucune page | 1 page | {n} pages",
+    "noResults": "Aucun document ne correspond à votre recherche."
+  },
+  "privacy": {
+    "title": "Confidentialité",
+    "intro": "Dyscan est conçu pour garder vos documents privés. Voici exactement ce qu’il en advient.",
+    "device": {
+      "title": "Vos documents restent sur votre appareil",
+      "body": "Les photos, les PDF et le texte qui en est lu sont enregistrés uniquement dans votre navigateur, sur cet appareil (dans son stockage IndexedDB). Ils ne sont envoyés à aucun serveur."
+    },
+    "text": {
+      "title": "Le texte est lu sur votre appareil",
+      "body": "La reconnaissance du texte se fait dans votre navigateur avec le moteur libre Tesseract. Aucun service d’intelligence artificielle ni aucun tiers ne lit vos documents."
+    },
+    "network": {
+      "title": "Ce qui est téléchargé",
+      "body": "Pour fonctionner, l’application télécharge ses propres fichiers et, la première fois que vous convertissez une page, le moteur de reconnaissance du texte et ses fichiers de langue depuis le CDN jsDelivr. Ces téléchargements ne contiennent aucune de vos données. Il n’y a ni publicité, ni traceur, ni mesure d’audience."
+    },
+    "delete": {
+      "title": "Supprimer vos documents",
+      "body": "Supprimez un document depuis sa page à tout moment. Effacer les données de ce site dans les réglages de votre navigateur supprime tout ce que Dyscan a enregistré."
+    },
+    "account": {
+      "title": "Comptes",
+      "body": "Aucun compte n’est nécessaire. Si vous choisissez plus tard de vous connecter pour synchroniser vos documents entre appareils, cette page sera mise à jour avant que cette fonction soit disponible, pour expliquer ce qui est stocké et où."
+    }
   }
 }

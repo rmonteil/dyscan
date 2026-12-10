@@ -5,7 +5,8 @@
   "home": {
     "tagline": "Turn any document into a dyslexia-friendly version.",
     "intro": "Take photos or import images and PDFs. Dyscan will rewrite their text in a font designed for dyslexic readers.",
-    "privacy": "Your documents stay on your device. No account needed."
+    "privacy": "Your documents stay on your device. No account needed.",
+    "privacyLink": "How your data is handled"
   },
   "notFound": {
     "title": "Page not found",
@@ -52,7 +53,12 @@
     "rendering": "Preparing the page…",
     "renderError": "This page could not be redrawn.",
     "editParagraph": "Edit the paragraph “{text}”",
-    "overflow": "One paragraph is too long for its space: open the Reading view to read it comfortably. | {n} paragraphs are too long for their space: open the Reading view to read them comfortably."
+    "overflow": "One paragraph is too long for its space: open the Reading view to read it comfortably. | {n} paragraphs are too long for their space: open the Reading view to read them comfortably.",
+    "loading": "Opening the document…",
+    "rename": "Rename",
+    "renamePrompt": "New name for this document",
+    "delete": "Delete",
+    "deleteConfirm": "Delete this document from this device? This cannot be undone."
   },
   "editor": {
     "title": "Fix the text",
@@ -77,5 +83,35 @@
       "dark": "Dark"
     },
     "reset": "Reset settings"
+  },
+  "history": {
+    "title": "Your documents",
+    "search": "Search your documents",
+    "pages": "no pages | 1 page | {n} pages",
+    "noResults": "No document matches your search."
+  },
+  "privacy": {
+    "title": "Privacy",
+    "intro": "Dyscan is designed to keep your documents private. Here is exactly what happens to them.",
+    "device": {
+      "title": "Your documents stay on your device",
+      "body": "Photos, PDFs and the text read from them are stored only in your browser on this device (in its IndexedDB storage). They are not sent to any server."
+    },
+    "text": {
+      "title": "Text is read on your device",
+      "body": "Text recognition runs in your browser with the open-source Tesseract engine. No artificial intelligence service or third party reads your documents."
+    },
+    "network": {
+      "title": "What is downloaded",
+      "body": "To work, the app downloads its own files and, the first time you convert a page, the text recognition engine and its language files from the jsDelivr CDN. These downloads contain none of your data. There are no ads, trackers or analytics."
+    },
+    "delete": {
+      "title": "Deleting your documents",
+      "body": "Delete a document from its page at any time. Clearing this site’s data in your browser settings deletes everything Dyscan stored."
+    },
+    "account": {
+      "title": "Accounts",
+      "body": "No account is needed. If you later choose to sign in to sync your documents between devices, this page will be updated to explain what is stored and where before that feature is available."
+    }
   }
 }
