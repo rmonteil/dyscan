@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
@@ -45,6 +45,27 @@ onBeforeUnmount(() => {
 const mode = ref<ViewMode>('image')
 const showSettings = ref(false)
 const showRuler = ref(false)
+const settingsButton = useTemplateRef<HTMLButtonElement>('settingsButton')
+/**
+ * The settings open as a sheet over the bottom of the screen. When no page shows above it yet
+ * (the reader is at the top of the document), the first page is brought up, so every change
+ * can be seen while it is made.
+ */
+watch(showSettings, async (open) => {
+  if (!open) return
+  await nextTick()
+  const first = window.document.querySelector('[data-testid="document-page"]')
+  if (!first) return
+  const top = first.getBoundingClientRect().top
+  if (top < window.innerHeight * 0.25) return
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  window.scrollBy({ top: top - 8, behavior: reduceMotion ? 'auto' : 'smooth' })
+})
+
+function closeSettings(): void {
+  showSettings.value = false
+  settingsButton.value?.focus()
+}
 /**
  * How wide the page is drawn, relative to the screen. On a phone a whole A4 page leaves body text
  * about 8 px high, so readers can make it larger and scroll sideways.
@@ -241,7 +262,11 @@ watch(
 </script>
 
 <template>
-  <section v-if="document" class="document" :class="`mode-${mode}`">
+  <section
+    v-if="document"
+    class="document"
+    :class="[`mode-${mode}`, { 'with-sheet': showSettings }]"
+  >
     <EditableTitle
       :title="document.title"
       :placeholder="t('document.untitled')"
@@ -285,6 +310,7 @@ watch(
           {{ t('document.ruler') }}
         </button>
         <button
+          ref="settingsButton"
           type="button"
           class="chip"
           :aria-expanded="showSettings"
@@ -342,7 +368,7 @@ watch(
       </div>
     </div>
 
-    <SettingsPanel v-if="showSettings" class="no-print" />
+    <SettingsPanel v-if="showSettings" class="no-print" @close="closeSettings" />
     <ReadingRuler v-if="showRuler" />
 
     <p v-if="exporting" class="no-print" role="status">
@@ -521,6 +547,11 @@ watch(
 
 .chip.danger {
   color: light-dark(#b42318, #ff9c8f);
+}
+
+/* Room below the last page, so it can be scrolled above the settings sheet. */
+.with-sheet {
+  padding-bottom: min(58dvh, 34rem);
 }
 
 .zoom {

@@ -122,7 +122,6 @@
     "reset": "Réinitialiser les réglages",
     "keepTextSize": "Garder la taille du texte (la page s’allonge si besoin)",
     "presets": {
-      "title": "Préréglages",
       "builtIn": {
         "comfort": {
           "name": "Confort",
@@ -152,7 +151,8 @@
         "size": "un texte plus grand (18 points) se lit plus facilement avec une dyslexie.",
         "fonts": "les polices simples sans empattement fonctionnent aussi bien que les polices faites pour la dyslexie.",
         "colors": "les fonds chauds, comme le pêche, peuvent faciliter la lecture."
-      }
+      },
+      "hint": "Choisissez un point de départ, puis ajustez dans les autres onglets."
     },
     "paperColor": "Couleur du fond derrière le texte",
     "paperColors": {
@@ -197,14 +197,14 @@
     },
     "darkPage": "Page sombre (texte clair sur fond foncé)",
     "sections": {
-      "text": "Texte et espacements",
+      "presets": "Préréglages",
+      "text": "Texte",
       "colors": "Couleurs",
-      "aids": "Aides à la lecture",
-      "wholePage": "Page entière",
-      "readingAndVoice": "Vue Lecture et voix"
+      "aids": "Aides",
+      "page": "Page",
+      "reading": "Lecture et voix"
     },
-    "preview": "Aperçu",
-    "previewText": "Le dauphin bondit près du bateau : quelle belle journée !"
+    "close": "Fermer les réglages"
   },
   "history": {
     "title": "Vos documents",

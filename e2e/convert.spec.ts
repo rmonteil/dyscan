@@ -10,9 +10,9 @@ async function convert(page: Page, files: string[]): Promise<void> {
   await expect(page).toHaveURL(/\/documents\//)
 }
 
-/** Settings are grouped in sections that start folded. */
+/** Settings are grouped in tabs, one shown at a time. */
 async function openSection(page: Page, name: string): Promise<void> {
-  await page.locator('summary', { hasText: name }).click()
+  await page.getByRole('tab', { name, exact: true }).click()
 }
 
 test('rewrites every page on its image, then shows the text in the reading view', async ({
@@ -57,13 +57,13 @@ test('remembers reading settings', async ({ page }) => {
   test.setTimeout(90_000)
   await convert(page, ['page-en.png'])
   await page.getByRole('button', { name: 'Settings' }).click()
-  await openSection(page, 'Text and spacing')
+  await openSection(page, 'Text')
   await page.getByRole('radio', { name: 'Lexend' }).check()
   await page.reload()
   await page.goto('/')
   await convert(page, ['page-en.png'])
   await page.getByRole('button', { name: 'Settings' }).click()
-  await openSection(page, 'Text and spacing')
+  await openSection(page, 'Text')
   await expect(page.getByRole('radio', { name: 'Lexend' })).toBeChecked()
 })
 
@@ -122,7 +122,6 @@ test('applies a preset, keeps the text size by growing the page, and saves a per
   const original = 1131 / 800
 
   await page.getByRole('button', { name: 'Settings' }).click()
-  await openSection(page, 'Text and spacing')
   await expect(page.getByRole('button', { name: /^Comfort/ })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -132,6 +131,7 @@ test('applies a preset, keeps the text size by growing the page, and saves a per
     'aria-pressed',
     'true',
   )
+  await openSection(page, 'Text')
   await expect(page.getByRole('radio', { name: 'Atkinson Hyperlegible' })).toBeChecked()
   // Very spaced text no longer fits in place: the page grows instead of the text shrinking.
   await expect.poll(ratio).toBeGreaterThan(original * 1.03)
@@ -139,16 +139,18 @@ test('applies a preset, keeps the text size by growing the page, and saves a per
   await page.getByRole('checkbox', { name: /Keep the text size/ }).uncheck()
   await expect.poll(ratio).toBeCloseTo(original, 2)
 
+  await openSection(page, 'Presets')
   await page.getByRole('textbox', { name: 'Save these settings as a preset' }).fill('Homework')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await page.getByRole('button', { name: /^Comfort/ }).click()
   await page.reload()
   await page.getByRole('button', { name: 'Settings' }).click()
-  await openSection(page, 'Text and spacing')
   const homework = page.getByRole('button', { name: /^Homework/ })
   await expect(homework).toHaveAttribute('aria-pressed', 'false')
   await homework.click()
+  await openSection(page, 'Text')
   await expect(page.getByRole('radio', { name: 'Atkinson Hyperlegible' })).toBeChecked()
+  await openSection(page, 'Presets')
   await page.getByRole('button', { name: 'Delete the preset Homework' }).click()
   await expect(homework).toHaveCount(0)
 })
@@ -185,7 +187,7 @@ test('shows the value of each slider and a live preview', async ({ page }) => {
   test.setTimeout(90_000)
   await convert(page, ['page-en.png'])
   await page.getByRole('button', { name: 'Settings' }).click()
-  await openSection(page, 'Text and spacing')
+  await openSection(page, 'Text')
   await expect(page.getByText('0.12 em')).toBeVisible()
   await page.getByRole('slider', { name: /Space between lines/ }).fill('2')
   await expect(page.getByText('× 2.0')).toBeVisible()
@@ -204,4 +206,29 @@ test('offers to hear a single paragraph in the reading view', async ({ page }) =
   await listen.click()
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
   expect(await page.evaluate('window.spoken')).toEqual(['The Water Cycle'])
+})
+
+test('shows the settings one tab at a time in a sheet that keeps the page in view', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await convert(page, ['page-en.png'])
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const sheet = page.getByRole('region', { name: 'Reading settings' })
+  await expect(page.getByRole('tab', { name: 'Presets' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('radio', { name: 'Lexend' })).toHaveCount(0)
+  // The sheet covers at most part of the screen.
+  const viewport = page.viewportSize()
+  const box = await sheet.boundingBox()
+  expect(box && viewport ? box.height / viewport.height : 1).toBeLessThan(0.62)
+
+  // Keyboard: arrow keys move between tabs.
+  await page.getByRole('tab', { name: 'Presets' }).focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('tab', { name: 'Text' })).toBeFocused()
+  await expect(page.getByRole('radio', { name: 'Lexend' })).toBeVisible()
+
+  await page.keyboard.press('Escape')
+  await expect(sheet).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Settings' })).toBeFocused()
 })

@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
-import { colorSegments, TONES_ON_DARK, TONES_ON_LIGHT, type Segment } from '@/render/coloring'
 import { BUILT_IN_PRESET_IDS, BUILT_IN_PRESETS, matchesPreset } from '@/render/presets'
 import {
   FONT_FAMILIES,
@@ -22,6 +21,39 @@ import { useSettingsStore } from '@/stores/settings'
 
 const { t, locale } = useI18n()
 const store = useSettingsStore()
+const emit = defineEmits<{ close: [] }>()
+
+/**
+ * One group of settings at a time, in tabs, so the panel stays short on a phone and the page
+ * above it stays in view while the reader adjusts it.
+ */
+const TABS = ['presets', 'text', 'colors', 'aids', 'page', 'reading'] as const
+type Tab = (typeof TABS)[number]
+const tab = ref<Tab>('presets')
+
+/** Arrow keys, Home and End move between tabs (ARIA tabs pattern). */
+function onTabKey(event: KeyboardEvent): void {
+  const index = TABS.indexOf(tab.value)
+  const next =
+    event.key === 'ArrowRight'
+      ? (index + 1) % TABS.length
+      : event.key === 'ArrowLeft'
+        ? (index - 1 + TABS.length) % TABS.length
+        : event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? TABS.length - 1
+            : -1
+  if (next < 0) return
+  event.preventDefault()
+  tab.value = TABS[next] ?? 'presets'
+  document.getElementById(`settings-tab-${tab.value}`)?.focus()
+}
+
+const sheet = useTemplateRef<HTMLElement>('sheet')
+onMounted(() => {
+  sheet.value?.focus()
+})
 const presetName = ref('')
 
 /** A paper colour only shows on a plain background, so choosing one turns it on. */
@@ -29,33 +61,6 @@ function choosePaper(color: PaperColor): void {
   store.settings.paperColor = color
   if (color !== 'original') store.settings.plainBackground = true
 }
-
-/** A sample sentence drawn with the current settings, so a change is seen right away. */
-const previewSegments = computed(() =>
-  colorSegments(t('settings.previewText'), store.settings.textColoring),
-)
-const previewDark = computed(() => store.settings.darkPage)
-const toneStyle = (segment: Segment) =>
-  segment.tone === null
-    ? undefined
-    : { color: (previewDark.value ? TONES_ON_DARK : TONES_ON_LIGHT)[segment.tone] }
-const previewStyle = computed(() => {
-  const s = store.settings
-  if (s.darkPage) return { background: '#1f2330', color: '#ede6d6' }
-  return {
-    background: s.paperColor === 'original' ? '#fdf6e3' : PAPER_COLOR_VALUES[s.paperColor],
-    color: s.textColor === 'original' ? '#2b2b2b' : TEXT_COLOR_VALUES[s.textColor],
-  }
-})
-const previewTextStyle = computed(() => {
-  const s = store.settings
-  return {
-    fontFamily: FONT_FAMILIES[s.font],
-    letterSpacing: `${String(s.letterSpacing)}em`,
-    wordSpacing: `${String(s.wordSpacing)}em`,
-    lineHeight: String(s.lineSpacing + 0.3),
-  }
-})
 
 /** Slider values, shown next to their label so a setting found with a child can be noted. */
 const number = (value: number, digits: number) =>
@@ -76,128 +81,161 @@ function save(): void {
 </script>
 
 <template>
-  <section class="settings-panel" :aria-label="t('settings.title')">
-    <h3 class="first">{{ t('settings.presets.title') }}</h3>
-    <ul class="presets" role="list">
-      <li v-for="id in BUILT_IN_PRESET_IDS" :key="id">
-        <button
-          type="button"
-          class="preset"
-          :aria-pressed="matchesPreset(store.settings, BUILT_IN_PRESETS[id])"
-          @click="store.apply(BUILT_IN_PRESETS[id])"
-        >
-          <span
-            class="preset-name"
-            :style="{ fontFamily: FONT_FAMILIES[BUILT_IN_PRESETS[id].font] }"
-          >
-            {{ t(`settings.presets.builtIn.${id}.name`) }}
-          </span>
-          <span class="preset-description">
-            {{ t(`settings.presets.builtIn.${id}.description`) }}
-          </span>
-        </button>
-      </li>
-      <li v-for="preset in store.presets" :key="preset.id" class="personal">
-        <button
-          type="button"
-          class="preset"
-          :aria-pressed="matchesPreset(store.settings, preset.settings)"
-          @click="store.apply(preset.settings)"
-        >
-          <span class="preset-name" :style="{ fontFamily: FONT_FAMILIES[preset.settings.font] }">
-            {{ preset.name }}
-          </span>
-          <span class="preset-description">{{ t('settings.presets.personal') }}</span>
-        </button>
-        <button
-          type="button"
-          class="button delete"
-          :aria-label="t('settings.presets.delete', { name: preset.name })"
-          @click="store.deletePreset(preset.id)"
-        >
-          <AppIcon name="trash" />
-        </button>
-      </li>
-    </ul>
-    <form class="save-preset" @submit.prevent="save">
-      <label for="preset-name">{{ t('settings.presets.saveLabel') }}</label>
-      <div class="save-row">
-        <input
-          id="preset-name"
-          v-model="presetName"
-          type="text"
-          maxlength="40"
-          autocomplete="off"
-          :placeholder="t('settings.presets.namePlaceholder')"
-        />
-        <button type="submit" class="button" :disabled="!presetName.trim()">
-          {{ t('settings.presets.save') }}
-        </button>
-      </div>
-    </form>
-    <details class="sources">
-      <summary>{{ t('settings.presets.sourcesTitle') }}</summary>
-      <ul>
-        <li>
-          <a
-            href="https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html"
-            target="_blank"
-            rel="noopener"
-            >WCAG 2.2, 1.4.12 Text Spacing</a
-          >
-        </li>
-        <li>
-          <a
-            href="https://www.bdadyslexia.org.uk/advice/employers/creating-a-dyslexia-friendly-workplace/dyslexia-friendly-style-guide"
-            target="_blank"
-            rel="noopener"
-            >British Dyslexia Association, Dyslexia Style Guide</a
-          >
-        </li>
-        <li>
-          <a href="https://doi.org/10.1073/pnas.1205566109" target="_blank" rel="noopener"
-            >Zorzi et al. 2012, PNAS</a
-          >
-          — {{ t('settings.presets.sources.zorzi') }}
-        </li>
-        <li>
-          <a href="https://doi.org/10.1145/2461121.2461125" target="_blank" rel="noopener"
-            >Rello, Pielot, Marcos &amp; Carlini 2013</a
-          >
-          — {{ t('settings.presets.sources.size') }}
-        </li>
-        <li>
-          <a href="https://doi.org/10.1145/2513383.2513447" target="_blank" rel="noopener"
-            >Rello &amp; Baeza-Yates 2013</a
-          >
-          — {{ t('settings.presets.sources.fonts') }}
-        </li>
-        <li>
-          <a href="https://doi.org/10.1145/3132525.3132546" target="_blank" rel="noopener"
-            >Rello &amp; Bigham 2017</a
-          >
-          — {{ t('settings.presets.sources.colors') }}
-        </li>
-      </ul>
-    </details>
+  <section
+    ref="sheet"
+    class="settings-panel"
+    :aria-labelledby="'settings-title'"
+    tabindex="-1"
+    @keydown.esc="emit('close')"
+  >
+    <header class="sheet-header">
+      <span class="grip" aria-hidden="true"></span>
+      <h2 id="settings-title">{{ t('settings.title') }}</h2>
+      <button type="button" class="close" :aria-label="t('settings.close')" @click="emit('close')">
+        <AppIcon name="close" />
+      </button>
+    </header>
 
-    <div class="preview" :style="previewStyle" aria-hidden="true">
-      <span class="preview-label">{{ t('settings.preview') }}</span>
-      <p :style="previewTextStyle">
-        <span
-          v-for="(segment, index) in previewSegments"
-          :key="index"
-          :style="toneStyle(segment)"
-          >{{ segment.text }}</span
-        >
-      </p>
+    <div class="tabs" role="tablist" :aria-label="t('settings.title')" @keydown="onTabKey">
+      <button
+        v-for="id in TABS"
+        :id="`settings-tab-${id}`"
+        :key="id"
+        type="button"
+        role="tab"
+        class="tab"
+        :aria-selected="tab === id"
+        :aria-controls="`settings-panel-${id}`"
+        :tabindex="tab === id ? 0 : -1"
+        @click="tab = id"
+      >
+        {{ t(`settings.sections.${id}`) }}
+      </button>
     </div>
 
-    <details class="group">
-      <summary>
-        <h3>{{ t('settings.sections.text') }}</h3>
-      </summary>
-      <div class="group-body">
+    <div class="sheet-body">
+      <div
+        v-show="tab === 'presets'"
+        id="settings-panel-presets"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="settings-tab-presets"
+      >
+        <p class="tab-hint">{{ t('settings.presets.hint') }}</p>
+        <ul class="presets" role="list">
+          <li v-for="id in BUILT_IN_PRESET_IDS" :key="id">
+            <button
+              type="button"
+              class="preset"
+              :aria-pressed="matchesPreset(store.settings, BUILT_IN_PRESETS[id])"
+              @click="store.apply(BUILT_IN_PRESETS[id])"
+            >
+              <span
+                class="preset-name"
+                :style="{ fontFamily: FONT_FAMILIES[BUILT_IN_PRESETS[id].font] }"
+              >
+                {{ t(`settings.presets.builtIn.${id}.name`) }}
+              </span>
+              <span class="preset-description">
+                {{ t(`settings.presets.builtIn.${id}.description`) }}
+              </span>
+            </button>
+          </li>
+          <li v-for="preset in store.presets" :key="preset.id" class="personal">
+            <button
+              type="button"
+              class="preset"
+              :aria-pressed="matchesPreset(store.settings, preset.settings)"
+              @click="store.apply(preset.settings)"
+            >
+              <span
+                class="preset-name"
+                :style="{ fontFamily: FONT_FAMILIES[preset.settings.font] }"
+              >
+                {{ preset.name }}
+              </span>
+              <span class="preset-description">{{ t('settings.presets.personal') }}</span>
+            </button>
+            <button
+              type="button"
+              class="button delete"
+              :aria-label="t('settings.presets.delete', { name: preset.name })"
+              @click="store.deletePreset(preset.id)"
+            >
+              <AppIcon name="trash" />
+            </button>
+          </li>
+        </ul>
+        <form class="save-preset" @submit.prevent="save">
+          <label for="preset-name">{{ t('settings.presets.saveLabel') }}</label>
+          <div class="save-row">
+            <input
+              id="preset-name"
+              v-model="presetName"
+              type="text"
+              maxlength="40"
+              autocomplete="off"
+              :placeholder="t('settings.presets.namePlaceholder')"
+            />
+            <button type="submit" class="button" :disabled="!presetName.trim()">
+              {{ t('settings.presets.save') }}
+            </button>
+          </div>
+        </form>
+        <details class="sources">
+          <summary>{{ t('settings.presets.sourcesTitle') }}</summary>
+          <ul>
+            <li>
+              <a
+                href="https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html"
+                target="_blank"
+                rel="noopener"
+                >WCAG 2.2, 1.4.12 Text Spacing</a
+              >
+            </li>
+            <li>
+              <a
+                href="https://www.bdadyslexia.org.uk/advice/employers/creating-a-dyslexia-friendly-workplace/dyslexia-friendly-style-guide"
+                target="_blank"
+                rel="noopener"
+                >British Dyslexia Association, Dyslexia Style Guide</a
+              >
+            </li>
+            <li>
+              <a href="https://doi.org/10.1073/pnas.1205566109" target="_blank" rel="noopener"
+                >Zorzi et al. 2012, PNAS</a
+              >
+              — {{ t('settings.presets.sources.zorzi') }}
+            </li>
+            <li>
+              <a href="https://doi.org/10.1145/2461121.2461125" target="_blank" rel="noopener"
+                >Rello, Pielot, Marcos &amp; Carlini 2013</a
+              >
+              — {{ t('settings.presets.sources.size') }}
+            </li>
+            <li>
+              <a href="https://doi.org/10.1145/2513383.2513447" target="_blank" rel="noopener"
+                >Rello &amp; Baeza-Yates 2013</a
+              >
+              — {{ t('settings.presets.sources.fonts') }}
+            </li>
+            <li>
+              <a href="https://doi.org/10.1145/3132525.3132546" target="_blank" rel="noopener"
+                >Rello &amp; Bigham 2017</a
+              >
+              — {{ t('settings.presets.sources.colors') }}
+            </li>
+          </ul>
+        </details>
+      </div>
+
+      <div
+        v-show="tab === 'text'"
+        id="settings-panel-text"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="settings-tab-text"
+      >
         <fieldset>
           <legend>{{ t('settings.font') }}</legend>
           <label v-for="font in READING_FONTS" :key="font" class="choice">
@@ -256,13 +294,14 @@ function save(): void {
           <span>{{ t('settings.keepTextSize') }}</span>
         </label>
       </div>
-    </details>
 
-    <details class="group">
-      <summary>
-        <h3>{{ t('settings.sections.colors') }}</h3>
-      </summary>
-      <div class="group-body">
+      <div
+        v-show="tab === 'colors'"
+        id="settings-panel-colors"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="settings-tab-colors"
+      >
         <label class="choice">
           <input v-model="store.settings.plainBackground" type="checkbox" />
           <span>{{ t('settings.plainBackground') }}</span>
@@ -305,13 +344,14 @@ function save(): void {
           </label>
         </fieldset>
       </div>
-    </details>
 
-    <details class="group">
-      <summary>
-        <h3>{{ t('settings.sections.aids') }}</h3>
-      </summary>
-      <div class="group-body">
+      <div
+        v-show="tab === 'aids'"
+        id="settings-panel-aids"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="settings-tab-aids"
+      >
         <fieldset>
           <legend>{{ t('settings.textColoring') }}</legend>
           <label v-for="coloring in TEXT_COLORINGS" :key="coloring" class="choice">
@@ -329,13 +369,14 @@ function save(): void {
           <span>{{ t('settings.lineStripes') }}</span>
         </label>
       </div>
-    </details>
 
-    <details class="group">
-      <summary>
-        <h3>{{ t('settings.sections.wholePage') }}</h3>
-      </summary>
-      <div class="group-body">
+      <div
+        v-show="tab === 'page'"
+        id="settings-panel-page"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="settings-tab-page"
+      >
         <label class="choice">
           <input v-model="store.settings.cleanPaper" type="checkbox" />
           <span>{{ t('settings.cleanPaper') }}</span>
@@ -392,13 +433,14 @@ function save(): void {
           <span>{{ t('settings.grayscale') }}</span>
         </label>
       </div>
-    </details>
 
-    <details class="group">
-      <summary>
-        <h3>{{ t('settings.sections.readingAndVoice') }}</h3>
-      </summary>
-      <div class="group-body">
+      <div
+        v-show="tab === 'reading'"
+        id="settings-panel-reading"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="settings-tab-reading"
+      >
         <div class="range">
           <span class="range-label">
             <label for="setting-reading-size">{{ t('settings.readingSize') }}</label>
@@ -435,22 +477,138 @@ function save(): void {
           />
         </div>
       </div>
-    </details>
 
-    <button type="button" class="button link" @click="store.reset()">
-      {{ t('settings.reset') }}
-    </button>
+      <button type="button" class="button link" @click="store.reset()">
+        {{ t('settings.reset') }}
+      </button>
+    </div>
   </section>
 </template>
 
 <style scoped>
 .settings-panel {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 44rem);
+  max-height: min(58dvh, 34rem);
+  margin-inline: auto;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--color-surface);
+  box-shadow: 0 -8px 30px light-dark(rgb(60 40 20 / 20%), rgb(0 0 0 / 55%));
+}
+
+.settings-panel:focus {
+  outline: none;
+}
+
+.sheet-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.5rem 0 1.25rem;
+  position: relative;
+}
+
+.grip {
+  position: absolute;
+  top: 0.4rem;
+  left: 50%;
+  width: 2.5rem;
+  height: 0.3rem;
+  border-radius: 999px;
+  background: var(--color-line);
+  transform: translateX(-50%);
+}
+
+.sheet-header h2 {
+  flex: 1;
+  margin: 0.4rem 0 0;
+  font-size: 1.1rem;
+}
+
+.close {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.close:hover,
+.close:focus-visible {
+  background: var(--color-bg);
+}
+
+.close :deep(svg) {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.4rem 1rem 0.6rem;
+  border-bottom: 2px solid var(--color-line);
+}
+
+.tab {
+  flex: 1 0 auto;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: 2px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tab[aria-selected='true'] {
+  border-color: var(--color-second);
+  background: var(--color-second);
+  color: light-dark(#fff, var(--night));
+}
+
+.sheet-body {
   display: grid;
   gap: 0.75rem;
-  padding: 1.25rem;
-  border-radius: var(--radius);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-soft);
+  padding: 0.9rem 1.25rem max(1rem, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.tab-panel {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.tab-hint {
+  margin: 0;
+  color: var(--color-text-soft);
+  font-size: 0.95rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .settings-panel {
+    animation: rise 0.2s ease-out;
+  }
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(100%);
+  }
 }
 
 input[type='range'] {
@@ -510,82 +668,6 @@ legend {
 .range output {
   font-variant-numeric: tabular-nums;
   color: var(--color-text-soft);
-}
-
-.preview {
-  position: sticky;
-  top: 0.5rem;
-  z-index: 1;
-  padding: 0.6rem 1rem;
-  border: 2px solid var(--color-line);
-  border-radius: 1rem;
-  box-shadow: var(--shadow-soft);
-}
-
-.preview-label {
-  display: block;
-  font-size: 0.8rem;
-  font-weight: 700;
-  opacity: 0.75;
-}
-
-.preview p {
-  margin: 0.25rem 0 0;
-  font-size: 1.2rem;
-}
-
-.group {
-  border-top: 2px solid var(--color-line);
-}
-
-.group summary {
-  display: flex;
-  align-items: center;
-  min-height: 48px;
-  cursor: pointer;
-}
-
-.group summary h3 {
-  display: inline;
-  margin: 0;
-}
-
-.group summary::after {
-  content: '';
-  width: 0.6rem;
-  height: 0.6rem;
-  margin-inline-start: auto;
-  border-right: 3px solid currentColor;
-  border-bottom: 3px solid currentColor;
-  transform: rotate(45deg);
-  transition: transform 0.15s ease;
-}
-
-.group[open] summary::after {
-  transform: rotate(-135deg);
-}
-
-.group summary::-webkit-details-marker {
-  display: none;
-}
-
-.group summary {
-  list-style: none;
-}
-
-.group-body {
-  display: grid;
-  gap: 0.75rem;
-  padding-bottom: 0.75rem;
-}
-
-h3 {
-  margin: 0.5rem 0 0;
-  font-size: 1rem;
-}
-
-h3.first {
-  margin-top: 0;
 }
 
 .presets {
