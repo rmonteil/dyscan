@@ -80,7 +80,8 @@
     "exportError": "The PDF could not be created. Please try again.",
     "retry": "Try again",
     "offline": "You are offline. Text recognition will resume when you are back online.",
-    "ignoredParagraph": "Left as it is: “{text}”"
+    "ignoredParagraph": "Left as it is: “{text}”",
+    "renameHint": "Tap the title to rename the document."
   },
   "editor": {
     "title": "Fix the text",
@@ -105,10 +106,46 @@
     "theme": "Background",
     "themes": {
       "cream": "Cream",
+      "peach": "Peach",
       "white": "White",
       "dark": "Dark"
     },
-    "reset": "Reset settings"
+    "reset": "Reset settings",
+    "keepTextSize": "Keep the text size (the page grows if needed)",
+    "adjust": "Adjust",
+    "presets": {
+      "title": "Presets",
+      "builtIn": {
+        "comfort": {
+          "name": "Comfort",
+          "description": "Recommended spacing, cream paper."
+        },
+        "spaced": {
+          "name": "Extra spaced",
+          "description": "Large, very spaced text on peach paper."
+        },
+        "classic": {
+          "name": "Classic",
+          "description": "A plain font, lightly spaced."
+        },
+        "softDark": {
+          "name": "Soft dark",
+          "description": "Light text on a dark background. A matter of comfort."
+        }
+      },
+      "personal": "Your preset",
+      "saveLabel": "Save these settings as a preset",
+      "namePlaceholder": "Name, e.g. Lucas homework",
+      "save": "Save",
+      "delete": "Delete the preset {name}",
+      "sourcesTitle": "Where do these presets come from?",
+      "sources": {
+        "zorzi": "extra space between letters helps dyslexic children read faster, with fewer errors.",
+        "size": "larger text (18 points) is easier to read for people with dyslexia.",
+        "fonts": "plain sans-serif fonts work as well as fonts made for dyslexia.",
+        "colors": "warm backgrounds such as peach can make reading easier."
+      }
+    }
   },
   "history": {
     "title": "Your documents",

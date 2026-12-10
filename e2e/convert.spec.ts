@@ -98,3 +98,48 @@ test('moves a paragraph, leaves another one as it is, and puts it back', async (
   await page.getByRole('button', { name: 'Reading', exact: true }).click()
   await expect(page.getByTestId('document-page').getByRole('heading')).toHaveText('The Water Cycle')
 })
+
+test('applies a preset, keeps the text size by growing the page, and saves a personal preset', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await convert(page, ['page-en.png'])
+  await expect(page.getByTestId('rendered-page')).toHaveCount(1, { timeout: 60_000 })
+  const image = page.getByTestId('rendered-page')
+  const ratio = () =>
+    image.evaluate(
+      (element: { naturalWidth: number; naturalHeight: number }) =>
+        element.naturalHeight / element.naturalWidth,
+    )
+  // The fixture page is 800 × 1131 pixels.
+  const original = 1131 / 800
+
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await expect(page.getByRole('button', { name: /^Comfort/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await page.getByRole('button', { name: /^Extra spaced/ }).click()
+  await expect(page.getByRole('button', { name: /^Extra spaced/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(page.getByRole('radio', { name: 'Atkinson Hyperlegible' })).toBeChecked()
+  // Very spaced text no longer fits in place: the page grows instead of the text shrinking.
+  await expect.poll(ratio).toBeGreaterThan(original * 1.03)
+
+  await page.getByRole('checkbox', { name: /Keep the text size/ }).uncheck()
+  await expect.poll(ratio).toBeCloseTo(original, 2)
+
+  await page.getByRole('textbox', { name: 'Save these settings as a preset' }).fill('Homework')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('button', { name: /^Comfort/ }).click()
+  await page.reload()
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const homework = page.getByRole('button', { name: /^Homework/ })
+  await expect(homework).toHaveAttribute('aria-pressed', 'false')
+  await homework.click()
+  await expect(page.getByRole('radio', { name: 'Atkinson Hyperlegible' })).toBeChecked()
+  await page.getByRole('button', { name: 'Delete the preset Homework' }).click()
+  await expect(homework).toHaveCount(0)
+})

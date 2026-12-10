@@ -4,6 +4,7 @@ import {
   isRewritten,
   paragraphText,
   textBoxOf,
+  type Box,
   type OcrParagraph,
   type PageLayout,
 } from '@/ocr/layout'
@@ -18,12 +19,17 @@ import {
   type Rgb,
 } from './pixels'
 import { FONT_FAMILIES, type ReadingSettings } from './settings'
-import { fitParagraph } from './textFit'
+import { fitParagraph, type FitResult } from './textFit'
 
 export interface RenderedPage {
   image: Blob
   /** Paragraphs that could not fit in their space even at the smallest size. */
   overflowing: number
+  /** Size of the rendered page, taller than the original when the page grew. */
+  width: number
+  height: number
+  /** Space added to the page, in original image rows, to keep text at its size. */
+  insertions: PageInsertion[]
 }
 
 function medianLineHeight(paragraphs: readonly OcrParagraph[]): number {
@@ -120,10 +126,35 @@ function canvasToBlob(canvas: HTMLCanvasElement, type: RenderFormat): Promise<Bl
   })
 }
 
+/** Height added to the page below a given row, to keep the text at its size. */
+export interface PageInsertion {
+  /** Row of the original image where the space is added. */
+  y: number
+  height: number
+}
+
+/** Where a row of the original image ends up once space has been added above it. */
+export function shiftY(y: number, insertions: readonly PageInsertion[]): number {
+  return insertions.reduce(
+    (total, insertion) => (insertion.y <= y ? total + insertion.height : total),
+    y,
+  )
+}
+
+interface Plan {
+  paragraph: OcrParagraph
+  text: string
+  lineSize: number
+  target: Box
+  placed: boolean
+  fit: FitResult
+}
+
 /**
  * Redraws the page: the text of every paragraph is erased from the original
  * image (its background reconstructed from the surrounding paper) and written
- * again at the same place in the reading font.
+ * again at the same place in the reading font. With `keepTextSize`, text that no
+ * longer fits keeps its size and the page grows below it instead.
  */
 export async function renderPage(
   image: Blob,
@@ -134,72 +165,44 @@ export async function renderPage(
   const family = FONT_FAMILIES[settings.font]
   await loadFont(family)
   const bitmap = await createImageBitmap(image)
-  const canvas = document.createElement('canvas')
-  canvas.width = layout.width
-  canvas.height = layout.height
-  const context = canvas.getContext('2d', { willReadFrequently: true })
-  if (!context) throw new Error('Canvas 2D is not available')
-  context.drawImage(bitmap, 0, 0, layout.width, layout.height)
+  const source = document.createElement('canvas')
+  source.width = layout.width
+  source.height = layout.height
+  const sourceContext = source.getContext('2d', { willReadFrequently: true })
+  if (!sourceContext) throw new Error('Canvas 2D is not available')
+  sourceContext.drawImage(bitmap, 0, 0, layout.width, layout.height)
   bitmap.close()
 
   const bodySize = medianLineHeight(layout.paragraphs)
-  let overflowing = 0
+  const fontFor = (lineSize: number, size: number) => {
+    const weight = bodySize > 0 && lineSize > bodySize * 1.3 ? 700 : 400
+    return `${String(weight)} ${String(size)}px ${family}`
+  }
+  const applyFont = (context: CanvasRenderingContext2D, lineSize: number, size: number) => {
+    context.font = fontFor(lineSize, size)
+    context.letterSpacing = `${String(settings.letterSpacing * size)}px`
+    context.wordSpacing = `${String(settings.wordSpacing * size)}px`
+  }
 
+  // 1. Plan every paragraph on the original image: its size, its lines, and the space
+  //    the page needs to grow by, if any.
+  const plans: Plan[] = []
+  const insertions: PageInsertion[] = []
   for (const paragraph of layout.paragraphs) {
     const text = paragraphText(paragraph).trim()
-    if (!text || !isRewritten(paragraph)) {
-      continue
-    }
+    if (!text || !isRewritten(paragraph)) continue
     const lineSize = percentile(
       paragraph.lines.map((line) => line.lineHeight),
       0.5,
     )
-    const pad = Math.max(2, Math.round(lineSize * 0.25))
-    const x = Math.max(0, Math.floor(paragraph.box.x0 - pad))
-    const y = Math.max(0, Math.floor(paragraph.box.y0 - pad))
-    const width = Math.min(layout.width, Math.ceil(paragraph.box.x1 + pad)) - x
-    const height = Math.min(layout.height, Math.ceil(paragraph.box.y1 + pad)) - y
-    if (width <= 0 || height <= 0) continue
-
-    // Measure the free space around the paragraph on the original image, before erasing.
     // Only single lines (titles, labels) may grow sideways; body text keeps its column.
     // A text area placed by the reader is used exactly as it is.
     const placed = paragraph.textBox !== undefined
     const target = textBoxOf(paragraph)
     const extraWidth =
-      !placed && paragraph.lines.length === 1 ? spaceRight(paragraph, layout, context) : 0
-    const extraHeight = placed ? 0 : spaceBelow(paragraph, layout, context)
-
-    // 1. Erase the original text.
-    const region = context.getImageData(x, y, width, height)
-    const pixels = { data: region.data, width, height }
-    const rects = paragraph.lines.map((line) => ({
-      x: line.box.x0 - x - 2,
-      y: line.box.y0 - y - 2,
-      width: boxWidth(line.box) + 4,
-      height: boxHeight(line.box) + 4,
-    }))
-    const ink = inkMask(pixels, rects)
-    const erase = dilate(ink, width, height, Math.max(2, Math.round(lineSize * 0.12)))
-    const paper = medianColor(pixels, erase, false) ?? [255, 255, 255]
-    const textColor = inkColor(pixels, ink, paper) ?? [17, 17, 17]
-    if (settings.plainBackground) {
-      context.fillStyle = rgb(paper)
-      context.fillRect(x, y, width, height)
-      if (placed) context.fillRect(target.x0, target.y0, boxWidth(target), boxHeight(target))
-    } else {
-      fillMasked(pixels, erase)
-      context.putImageData(region, x, y)
-    }
-
-    // 2. Write it again in the reading font.
-    const weight = bodySize > 0 && lineSize > bodySize * 1.3 ? 700 : 400
-    const font = (size: number) => `${String(weight)} ${String(size)}px ${family}`
-    const spacing = (size: number) => {
-      context.letterSpacing = `${String(settings.letterSpacing * size)}px`
-      context.wordSpacing = `${String(settings.wordSpacing * size)}px`
-    }
-    const fit = fitParagraph({
+      !placed && paragraph.lines.length === 1 ? spaceRight(paragraph, layout, sourceContext) : 0
+    const extraHeight = placed ? 0 : spaceBelow(paragraph, layout, sourceContext)
+    const request = {
       text,
       width: boxWidth(target) + extraWidth,
       height: boxHeight(target),
@@ -207,22 +210,141 @@ export async function renderPage(
       fontSize: lineSize,
       minFontSize: Math.max(8, lineSize * 0.55),
       lineSpacing: settings.lineSpacing,
-      measure: (value, size) => {
-        context.font = font(size)
-        spacing(size)
-        return context.measureText(value).width
+      measure: (value: string, size: number) => {
+        applyFont(sourceContext, lineSize, size)
+        return sourceContext.measureText(value).width
       },
-    })
+    }
+    let fit = fitParagraph(request)
+    if (settings.keepTextSize && !placed && fit.fontSize < lineSize * 0.98) {
+      const insertion = growthFor(paragraph, layout, sourceContext, extraHeight, lineSize)
+      if (insertion) {
+        const full = fitParagraph({ ...request, minFontSize: lineSize, extraHeight: 1e6 })
+        const needed = full.height - (boxHeight(target) + insertion.free)
+        if (needed > 0) insertions.push({ y: insertion.y, height: Math.ceil(needed) })
+        fit = { ...full, fits: true }
+      }
+    }
+    plans.push({ paragraph, text, lineSize, target, placed, fit })
+  }
+  insertions.sort((a, b) => a.y - b.y)
+
+  // 2. Copy the original image, opening the added space: each band repeats the row just
+  //    above it, so margins and paper texture carry on.
+  const added = insertions.reduce((total, insertion) => total + insertion.height, 0)
+  const canvas = document.createElement('canvas')
+  canvas.width = layout.width
+  canvas.height = layout.height + added
+  const context = canvas.getContext('2d', { willReadFrequently: true })
+  if (!context) throw new Error('Canvas 2D is not available')
+  let from = 0
+  let offset = 0
+  for (const insertion of [...insertions, { y: layout.height, height: 0 }]) {
+    const rows = insertion.y - from
+    if (rows > 0) {
+      context.drawImage(source, 0, from, layout.width, rows, 0, from + offset, layout.width, rows)
+    }
+    if (insertion.height > 0) {
+      const row = Math.max(0, insertion.y - 1)
+      context.drawImage(
+        source,
+        0,
+        row,
+        layout.width,
+        1,
+        0,
+        insertion.y + offset,
+        layout.width,
+        insertion.height,
+      )
+    }
+    from = insertion.y
+    offset += insertion.height
+  }
+
+  // 3. Erase the original text and write it again, moved down by the space added above it.
+  let overflowing = 0
+  for (const { paragraph, lineSize, target, placed, fit } of plans) {
+    const dy = shiftY(paragraph.box.y0, insertions) - paragraph.box.y0
+    const box = paragraph.box
+    const pad = Math.max(2, Math.round(lineSize * 0.25))
+    const x = Math.max(0, Math.floor(box.x0 - pad))
+    const y = Math.max(0, Math.floor(box.y0 - pad + dy))
+    const width = Math.min(layout.width, Math.ceil(box.x1 + pad)) - x
+    const height = Math.min(canvas.height, Math.ceil(box.y1 + pad + dy)) - y
+    if (width <= 0 || height <= 0) continue
+
+    const region = context.getImageData(x, y, width, height)
+    const pixels = { data: region.data, width, height }
+    const rects = paragraph.lines.map((line) => ({
+      x: line.box.x0 - x - 2,
+      y: line.box.y0 + dy - y - 2,
+      width: boxWidth(line.box) + 4,
+      height: boxHeight(line.box) + 4,
+    }))
+    const ink = inkMask(pixels, rects)
+    const erase = dilate(ink, width, height, Math.max(2, Math.round(lineSize * 0.12)))
+    const paper = medianColor(pixels, erase, false) ?? [255, 255, 255]
+    const textColor = inkColor(pixels, ink, paper) ?? [17, 17, 17]
+    const targetDy = placed ? shiftY(target.y0, insertions) - target.y0 : dy
+    if (settings.plainBackground) {
+      context.fillStyle = rgb(paper)
+      context.fillRect(x, y, width, height)
+      if (placed) {
+        context.fillRect(target.x0, target.y0 + targetDy, boxWidth(target), boxHeight(target))
+      }
+    } else {
+      fillMasked(pixels, erase)
+      context.putImageData(region, x, y)
+    }
     if (!fit.fits) overflowing++
 
-    context.font = font(fit.fontSize)
-    spacing(fit.fontSize)
+    applyFont(context, lineSize, fit.fontSize)
     context.fillStyle = rgb(textColor)
     context.textBaseline = 'alphabetic'
     fit.lines.forEach((line, index) => {
-      context.fillText(line, target.x0, target.y0 + fit.fontSize * 0.9 + index * fit.lineHeight)
+      context.fillText(
+        line,
+        target.x0,
+        target.y0 + targetDy + fit.fontSize * 0.9 + index * fit.lineHeight,
+      )
     })
   }
 
-  return { image: await canvasToBlob(canvas, format), overflowing }
+  return {
+    image: await canvasToBlob(canvas, format),
+    overflowing,
+    width: canvas.width,
+    height: canvas.height,
+    insertions,
+  }
+}
+
+/**
+ * Where the page can grow below a paragraph: at a row that crosses no other paragraph (so
+ * a column beside it is not cut in two), over plain paper between the paragraph and that
+ * row. Returns null when there is no such row.
+ */
+function growthFor(
+  paragraph: OcrParagraph,
+  layout: PageLayout,
+  context: CanvasRenderingContext2D,
+  extraHeight: number,
+  lineSize: number,
+): { y: number; free: number } | null {
+  const { box } = paragraph
+  let y = Math.ceil(box.y1 + Math.max(extraHeight, lineSize * 0.3))
+  for (let moved = true; moved;) {
+    moved = false
+    for (const other of layout.paragraphs) {
+      if (other !== paragraph && other.box.y0 < y && other.box.y1 > y) {
+        y = Math.ceil(other.box.y1 + 1)
+        moved = true
+      }
+    }
+  }
+  y = Math.min(y, layout.height)
+  const free = y - box.y1
+  if (!regionIsBlank(context, box.x0, box.y1 + 1, boxWidth(box), free - 1)) return null
+  return { y, free }
 }

@@ -2,6 +2,7 @@
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { paragraphText, textBoxOf, type Box, type PageLayout } from '@/ocr/layout'
+import type { PageInsertion } from '@/render/renderPage'
 import type { ReadingSettings } from '@/render/settings'
 
 const props = defineProps<{
@@ -17,6 +18,8 @@ const { t } = useI18n()
 const url = ref<string | null>(null)
 const overflowing = ref(0)
 const failed = ref(false)
+const height = ref(props.layout.height)
+const insertions = ref<PageInsertion[]>([])
 let generation = 0
 
 async function draw(): Promise<void> {
@@ -29,6 +32,8 @@ async function draw(): Promise<void> {
     if (url.value) URL.revokeObjectURL(url.value)
     url.value = URL.createObjectURL(result.image)
     overflowing.value = result.overflowing
+    height.value = result.height
+    insertions.value = result.insertions
   } catch {
     if (current === generation) failed.value = true
   }
@@ -46,20 +51,23 @@ onBeforeUnmount(() => {
 })
 
 const percent = (value: number, total: number) => `${String((value / total) * 100)}%`
+/** Rows of the original image below a row, once the page has grown. */
+const shifted = (y: number) =>
+  insertions.value.reduce(
+    (total, insertion) => (insertion.y <= y ? total + insertion.height : total),
+    y,
+  )
 const area = (box: Box) => ({
   left: percent(box.x0, props.layout.width),
-  top: percent(box.y0, props.layout.height),
+  top: percent(shifted(box.y0), height.value),
   width: percent(box.x1 - box.x0, props.layout.width),
-  height: percent(box.y1 - box.y0, props.layout.height),
+  height: percent(box.y1 - box.y0, height.value),
 })
 </script>
 
 <template>
   <div class="rendered-page">
-    <div
-      class="frame"
-      :style="{ aspectRatio: `${String(layout.width)} / ${String(layout.height)}` }"
-    >
+    <div class="frame" :style="{ aspectRatio: `${String(layout.width)} / ${String(height)}` }">
       <img
         v-if="url"
         :src="url"
