@@ -47,7 +47,7 @@
     "view": "Affichage",
     "onImage": "Sur l'image",
     "settings": "Réglages",
-    "print": "Imprimer ou enregistrer en PDF",
+    "print": "Imprimer",
     "editHint": "Touchez un paragraphe pour corriger un mot mal lu.",
     "renderedAlt": "Page {number} réécrite dans la police de lecture",
     "rendering": "Préparation de la page…",
@@ -58,7 +58,11 @@
     "rename": "Renommer",
     "renamePrompt": "Nouveau nom pour ce document",
     "delete": "Supprimer",
-    "deleteConfirm": "Supprimer ce document de cet appareil ? Cette action est définitive."
+    "deleteConfirm": "Supprimer ce document de cet appareil ? Cette action est définitive.",
+    "downloadPdf": "Télécharger en PDF",
+    "share": "Partager",
+    "exporting": "Préparation du PDF… {done} sur {total} pages",
+    "exportError": "Le PDF n’a pas pu être créé. Veuillez réessayer."
   },
   "editor": {
     "title": "Corriger le texte",
