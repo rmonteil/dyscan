@@ -15,7 +15,7 @@ Thanks for your interest in Dyscan! Contributions of all kinds are welcome: bug 
 1. Fork the repository and create a branch from `main`.
 2. Run `npm install`, then `npm run dev`.
 3. Keep pull requests small and focused, with a clear description of what changes and why.
-4. Make sure `npm run build` passes before opening the pull request.
+4. Before opening the pull request, make sure `npm run lint`, `npm run format:check`, `npm run test:unit`, `npm run build` and `npm run test:e2e` pass. CI runs the same checks.
 
 ## Commit messages
 
