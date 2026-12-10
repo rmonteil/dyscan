@@ -82,6 +82,76 @@ export function layoutText(layout: PageLayout): string {
   return layout.paragraphs.map(paragraphText).join('\n\n')
 }
 
+/** Paragraphs recognised with less confidence than this are left as they are on the image. */
+export const MIN_CONFIDENCE = 45
+
+/**
+ * Whether a paragraph's text is rewritten: not when the reader chose to leave it, nor when
+ * recognition is too unsure (drawings and textures read as letters), unless the reader
+ * corrected or moved it.
+ */
+export function isRewritten(paragraph: OcrParagraph): boolean {
+  if (paragraph.ignored === true) return false
+  if (paragraph.correctedText !== undefined || paragraph.textBox !== undefined) return true
+  // Stray marks read from drawings ("|", "/", "©") are not text.
+  if (!/\p{L}{2}|\p{N}/u.test(paragraphText(paragraph))) return false
+  const { lines } = paragraph
+  const confidence =
+    lines.reduce((total, line) => total + line.confidence, 0) / Math.max(1, lines.length)
+  return confidence >= MIN_CONFIDENCE
+}
+
+/** Words below this confidence are noise: dotted lines, textures, bits of drawings. */
+const NOISE_CONFIDENCE = 30
+/** Dotted or dashed lines to write on, which are part of the page, not text. */
+const LEADER = /^[.…_\-–—·:;,'"*~=|]{3,}$/u
+/** A gap wider than this many line heights between two words separates columns. */
+const COLUMN_GAP = 1.5
+
+function isNoise(word: OcrWord): boolean {
+  const text = word.text.trim()
+  return text === '' || word.confidence < NOISE_CONFIDENCE || LEADER.test(text)
+}
+
+/**
+ * Splits a recognised line into the runs of words that belong together. Tesseract often reads
+ * across table cells and columns as one line, and includes dotted lines or textures as words:
+ * splitting at wide gaps keeps columns apart, and leaving noise out keeps it on the page as it
+ * is, instead of erasing it.
+ */
+export function splitLine(line: OcrLine): OcrLine[] {
+  if (line.words.length === 0) return [line]
+  const runs: OcrWord[][] = []
+  let current: OcrWord[] = []
+  for (const word of line.words) {
+    if (isNoise(word)) {
+      if (current.length > 0) runs.push(current)
+      current = []
+      continue
+    }
+    const previous = current.at(-1)
+    if (previous && word.box.x0 - previous.box.x1 > line.lineHeight * COLUMN_GAP) {
+      runs.push(current)
+      current = []
+    }
+    current.push(word)
+  }
+  if (current.length > 0) runs.push(current)
+  return runs.map((words) => {
+    const box = unionBox(words.map((word) => word.box))
+    return {
+      text: words.map((word) => word.text.trim()).join(' '),
+      box,
+      lineHeight: estimateLineHeight(
+        words.map((word) => boxHeight(word.box)),
+        boxHeight(box),
+      ),
+      confidence: words.reduce((total, word) => total + word.confidence, 0) / words.length,
+      words,
+    }
+  })
+}
+
 /** Height of a lowercase letter without ascender, as a share of the font size, in common fonts. */
 const X_HEIGHT_RATIO = 0.48
 

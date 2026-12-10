@@ -43,9 +43,10 @@ beforeEach(() => {
     ),
     ocr: vi.fn((_image, _size, onProgress: (progress: number) => void) => {
       onProgress(0.5)
-      return Promise.resolve(layout('Recognised text'))
+      return Promise.resolve({ layout: layout('Recognised text') })
     }),
     createObjectUrl: () => 'blob:doc',
+    revokeObjectUrl: () => undefined,
   }
   setTextExtractors(extractors)
 })
@@ -112,6 +113,23 @@ describe('documents store', () => {
       expect(store.getDocument(id)?.pages[0]?.status).toBe('done')
     })
     onLine.mockRestore()
+  })
+
+  it('keeps a page the right way up when OCR had to turn it', async () => {
+    const store = useDocumentsStore()
+    const turned = { blob: new Blob(['turned']), width: 200, height: 100 }
+    setTextExtractors({
+      ...extractors,
+      ocr: vi.fn(() => Promise.resolve({ layout: layout('Sideways text'), turned })),
+    })
+    const id = await store.createFromBatch(
+      [batchPage({ kind: 'image', fileName: 'a.jpg' })],
+      new Map(),
+    )
+    await store.processDocument(id)
+    const fresh = reload()
+    const page = (await fresh.loadDocument(id))?.pages[0]
+    expect(page).toMatchObject({ width: 200, height: 100 })
   })
 
   it('marks a page as failed and carries on', async () => {

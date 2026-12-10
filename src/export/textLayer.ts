@@ -1,4 +1,4 @@
-import type { Box, PageLayout } from '@/ocr/layout'
+import { isRewritten, type Box, type PageLayout } from '@/ocr/layout'
 
 /** A line of text and where it sits on the page image, in image pixels. */
 export interface TextLine {
@@ -12,7 +12,7 @@ export interface TextLine {
  */
 export function textLines(layout: PageLayout): TextLine[] {
   return layout.paragraphs.flatMap((paragraph) => {
-    if (paragraph.ignored) return []
+    if (!isRewritten(paragraph)) return []
     if (paragraph.correctedText === undefined) {
       return paragraph.lines.map((line) => ({ text: line.text, box: line.box }))
     }
