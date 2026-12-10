@@ -85,3 +85,65 @@ export async function normalizeImage(source: Blob, turn: QuarterTurn = 0): Promi
     bitmap.close()
   }
 }
+
+/** Part of an image to keep, as fractions (0 to 1) of its width and height. */
+export interface CropRect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export const FULL_CROP: CropRect = { x: 0, y: 0, width: 1, height: 1 }
+
+/** Smallest side of a crop, as a fraction of the image. */
+export const MIN_CROP = 0.05
+
+const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max)
+
+/** Keeps a crop inside the image and no smaller than {@link MIN_CROP}. */
+export function clampCrop(rect: CropRect): CropRect {
+  const width = clamp(rect.width, MIN_CROP, 1)
+  const height = clamp(rect.height, MIN_CROP, 1)
+  return {
+    x: clamp(rect.x, 0, 1 - width),
+    y: clamp(rect.y, 0, 1 - height),
+    width,
+    height,
+  }
+}
+
+/** The pixels of an image that a crop keeps. */
+export function cropPixels(size: Size, rect: CropRect): Size & { x: number; y: number } {
+  const x = Math.round(rect.x * size.width)
+  const y = Math.round(rect.y * size.height)
+  return {
+    x,
+    y,
+    width: Math.max(1, Math.min(Math.round(rect.width * size.width), size.width - x)),
+    height: Math.max(1, Math.min(Math.round(rect.height * size.height), size.height - y)),
+  }
+}
+
+/** Keeps only part of an image. */
+export async function cropImage(source: Blob, rect: CropRect): Promise<EncodedImage> {
+  const bitmap = await createImageBitmap(source)
+  try {
+    const area = cropPixels(bitmap, rect)
+    const { canvas, context } = createCanvas(area)
+    context.drawImage(
+      bitmap,
+      area.x,
+      area.y,
+      area.width,
+      area.height,
+      0,
+      0,
+      area.width,
+      area.height,
+    )
+    return await encodeCanvas(canvas)
+  } finally {
+    bitmap.close()
+  }
+}

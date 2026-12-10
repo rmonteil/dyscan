@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AddPagesButtons from '@/components/AddPagesButtons.vue'
+import CropDialog from '@/components/CropDialog.vue'
+import type { CropRect } from '@/lib/image'
 import { useBatchStore } from '@/stores/batch'
 import { useDocumentsStore } from '@/stores/documents'
 
@@ -11,6 +13,18 @@ const router = useRouter()
 const batch = useBatchStore()
 const documents = useDocumentsStore()
 const isDragging = ref(false)
+const croppingId = ref<string | null>(null)
+const cropping = computed(() => {
+  const index = batch.pages.findIndex((page) => page.id === croppingId.value)
+  const page = batch.pages[index]
+  return page ? { url: page.previewUrl, number: index + 1 } : null
+})
+
+function applyCrop(rect: CropRect): void {
+  const id = croppingId.value
+  croppingId.value = null
+  if (id) void batch.cropPage(id, rect)
+}
 
 onMounted(() => {
   // Download the OCR model while the user arranges the pages.
@@ -86,6 +100,13 @@ function onDrop(event: DragEvent): void {
           </button>
           <button
             type="button"
+            :aria-label="t('batch.crop', { number: index + 1 })"
+            @click="croppingId = page.id"
+          >
+            ⛶
+          </button>
+          <button
+            type="button"
             :aria-label="t('batch.remove', { number: index + 1 })"
             @click="batch.removePage(page.id)"
           >
@@ -104,6 +125,13 @@ function onDrop(event: DragEvent): void {
     </ol>
 
     <AddPagesButtons compact @files="batch.addFiles" />
+
+    <CropDialog
+      :image-url="cropping?.url ?? null"
+      :page-number="cropping?.number ?? 0"
+      @apply="applyCrop"
+      @close="croppingId = null"
+    />
 
     <div class="footer">
       <button
@@ -176,7 +204,7 @@ function onDrop(event: DragEvent): void {
 
 .actions {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 0.25rem;
 }
 

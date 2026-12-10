@@ -20,6 +20,7 @@ beforeEach(() => {
     normalizeImage: vi.fn((_source: Blob, turn = 0) =>
       Promise.resolve(turn === 90 ? encoded('rotated', 200, 100) : encoded('image')),
     ),
+    cropImage: vi.fn(() => Promise.resolve(encoded('cropped', 50, 60))),
     renderPdfPages: vi.fn(async (_file, onPage) => {
       await onPage(encoded('pdf-1'), 1, 2)
       await onPage(encoded('pdf-2'), 2, 2)
@@ -59,6 +60,7 @@ describe('batch store', () => {
         if ((source as File).name === 'slow.jpg') await slow
         return encoded('image')
       }),
+      cropImage: vi.fn(),
       renderPdfPages: vi.fn(),
       createObjectUrl: () => 'blob:x',
       revokeObjectUrl: () => undefined,
@@ -81,6 +83,7 @@ describe('batch store', () => {
     const store = useBatchStore()
     setBatchProcessors({
       normalizeImage: () => Promise.reject(new Error('corrupt')),
+      cropImage: vi.fn(),
       renderPdfPages: vi.fn(),
       createObjectUrl: () => 'blob:x',
       revokeObjectUrl: () => undefined,
@@ -105,6 +108,22 @@ describe('batch store', () => {
 
     store.removePage(second)
     expect(store.pages.map((page) => page.id)).toEqual([first])
+  })
+
+  it('crops a page, and reads a cropped PDF page with OCR', async () => {
+    const store = useBatchStore()
+    await store.addFiles([pdf('b.pdf')])
+    const page = store.pages[0]
+    if (!page) throw new Error('page missing')
+    const previous = page.previewUrl
+
+    await store.cropPage(page.id, { x: 0.1, y: 0.1, width: 0.5, height: 0.3 })
+    expect(store.pages[0]).toMatchObject({
+      width: 50,
+      height: 60,
+      origin: { kind: 'image', fileName: 'b.pdf' },
+    })
+    expect(revoked).toContain(previous)
   })
 
   it('forgets a PDF once all its pages are removed', async () => {

@@ -32,7 +32,8 @@
     "errors": {
       "unsupported": "{name} n'est ni une image ni un PDF.",
       "unreadable": "Impossible de lire {name}."
-    }
+    },
+    "crop": "Recadrer la page {number}"
   },
   "document": {
     "untitled": "Document sans titre",
@@ -119,5 +120,18 @@
       "title": "Comptes",
       "body": "Aucun compte n’est nécessaire. Si vous choisissez plus tard de vous connecter pour synchroniser vos documents entre appareils, cette page sera mise à jour avant que cette fonction soit disponible, pour expliquer ce qui est stocké et où."
     }
+  },
+  "crop": {
+    "title": "Recadrer la page {number}",
+    "hint": "Faites glisser les coins, ou sélectionnez-en un et utilisez les flèches du clavier, pour ne garder que le document.",
+    "corners": {
+      "topLeft": "Coin supérieur gauche",
+      "topRight": "Coin supérieur droit",
+      "bottomLeft": "Coin inférieur gauche",
+      "bottomRight": "Coin inférieur droit"
+    },
+    "reset": "Réinitialiser",
+    "cancel": "Annuler",
+    "apply": "Recadrer"
   }
 }
