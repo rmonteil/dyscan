@@ -3,12 +3,14 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
+import AreaDialog from '@/components/AreaDialog.vue'
 import PageText from '@/components/PageText.vue'
 import ParagraphEditor from '@/components/ParagraphEditor.vue'
 import RenderedPage from '@/components/RenderedPage.vue'
 import SettingsPanel from '@/components/SettingsPanel.vue'
 import { canShareFiles, download, shareOrDownload } from '@/export/share'
-import { paragraphText } from '@/ocr/layout'
+import { paragraphText, textBoxOf } from '@/ocr/layout'
+import type { CropRect } from '@/lib/image'
 import { FONT_FAMILIES } from '@/render/settings'
 import { useDocumentsStore } from '@/stores/documents'
 import { useSettingsStore } from '@/stores/settings'
@@ -53,13 +55,64 @@ const overallProgress = computed(() => {
   return pages.reduce((total, page) => total + page.progress, 0) / pages.length
 })
 
-const editingText = computed(() => {
-  if (!editing.value) return null
-  const { pageId, paragraphIndex } = editing.value
-  const page = document.value?.pages.find((candidate) => candidate.id === pageId)
-  const paragraph = page?.layout?.paragraphs[paragraphIndex]
-  return paragraph ? paragraphText(paragraph) : null
+type ParagraphRef = { pageId: string; paragraphIndex: number }
+const placing = ref<ParagraphRef | null>(null)
+
+function findParagraph(target: ParagraphRef | null) {
+  if (!target) return null
+  const page = document.value?.pages.find((candidate) => candidate.id === target.pageId)
+  const paragraph = page?.layout?.paragraphs[target.paragraphIndex]
+  return page?.layout && paragraph ? { page, layout: page.layout, paragraph } : null
+}
+
+const editingParagraph = computed(() => findParagraph(editing.value)?.paragraph ?? null)
+const editingText = computed(() =>
+  editingParagraph.value ? paragraphText(editingParagraph.value) : null,
+)
+
+/** The page and current text area of the paragraph being moved, as fractions of the page. */
+const placingArea = computed(() => {
+  const found = findParagraph(placing.value)
+  if (!found) return null
+  const box = textBoxOf(found.paragraph)
+  const { width, height } = found.layout
+  return {
+    url: found.page.previewUrl,
+    rect: {
+      x: box.x0 / width,
+      y: box.y0 / height,
+      width: (box.x1 - box.x0) / width,
+      height: (box.y1 - box.y0) / height,
+    },
+  }
 })
+
+function startPlacing(): void {
+  placing.value = editing.value
+  editing.value = null
+}
+
+function applyPlace(rect: CropRect): void {
+  const target = placing.value
+  const found = findParagraph(target)
+  placing.value = null
+  if (!target || !found) return
+  const { width, height } = found.layout
+  void store.adjustParagraph(props.id, target.pageId, target.paragraphIndex, {
+    textBox: {
+      x0: Math.round(rect.x * width),
+      y0: Math.round(rect.y * height),
+      x1: Math.round((rect.x + rect.width) * width),
+      y1: Math.round((rect.y + rect.height) * height),
+    },
+  })
+}
+
+function adjustEditing(change: { textBox?: null; ignored?: boolean }): void {
+  const target = editing.value
+  editing.value = null
+  if (target) void store.adjustParagraph(props.id, target.pageId, target.paragraphIndex, change)
+}
 
 const readingStyle = computed(() => {
   const s = settingsStore.settings
@@ -243,7 +296,26 @@ watch(
       <p v-else class="pending">{{ t('document.pagePending') }}</p>
     </article>
 
-    <ParagraphEditor :text="editingText" @save="saveCorrection" @close="editing = null" />
+    <ParagraphEditor
+      :text="editingText"
+      :placed="editingParagraph?.textBox !== undefined"
+      :ignored="editingParagraph?.ignored === true"
+      @save="saveCorrection"
+      @close="editing = null"
+      @place="startPlacing"
+      @unplace="adjustEditing({ textBox: null })"
+      @ignore="adjustEditing({ ignored: $event })"
+    />
+
+    <AreaDialog
+      :image-url="placingArea?.url ?? null"
+      :initial="placingArea?.rect ?? { x: 0, y: 0, width: 1, height: 1 }"
+      :title="t('place.title')"
+      :hint="t('place.hint')"
+      :apply-label="t('place.apply')"
+      @apply="applyPlace"
+      @close="placing = null"
+    />
   </section>
 
   <p v-else-if="!loaded" role="status">{{ t('document.loading') }}</p>

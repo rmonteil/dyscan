@@ -4,8 +4,8 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AddPagesButtons from '@/components/AddPagesButtons.vue'
 import AppIcon from '@/components/AppIcon.vue'
-import CropDialog from '@/components/CropDialog.vue'
-import type { CropRect } from '@/lib/image'
+import AreaDialog from '@/components/AreaDialog.vue'
+import { FULL_CROP, type CropRect } from '@/lib/image'
 import { useBatchStore } from '@/stores/batch'
 import { useDocumentsStore } from '@/stores/documents'
 
@@ -127,9 +127,12 @@ function onDrop(event: DragEvent): void {
 
     <AddPagesButtons compact @files="batch.addFiles" />
 
-    <CropDialog
+    <AreaDialog
       :image-url="cropping?.url ?? null"
-      :page-number="cropping?.number ?? 0"
+      :initial="FULL_CROP"
+      :title="t('crop.title', { number: cropping?.number ?? 0 })"
+      :hint="t('crop.hint')"
+      :apply-label="t('crop.apply')"
       @apply="applyCrop"
       @close="croppingId = null"
     />

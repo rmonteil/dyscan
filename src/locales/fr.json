@@ -79,14 +79,19 @@
     "exporting": "Préparation du PDF… {done} sur {total} pages",
     "exportError": "Le PDF n’a pas pu être créé. Veuillez réessayer.",
     "retry": "Réessayer",
-    "offline": "Vous êtes hors ligne. La lecture du texte reprendra dès que vous serez de nouveau connecté."
+    "offline": "Vous êtes hors ligne. La lecture du texte reprendra dès que vous serez de nouveau connecté.",
+    "ignoredParagraph": "Laissé tel quel : « {text} »"
   },
   "editor": {
     "title": "Corriger le texte",
     "hint": "Corrigez les mots mal lus. La page est redessinée avec votre texte.",
     "label": "Texte du paragraphe",
     "cancel": "Annuler",
-    "save": "Enregistrer"
+    "save": "Enregistrer",
+    "place": "Déplacer le texte",
+    "unplace": "Remettre le texte à sa place",
+    "ignore": "Laisser cette partie telle quelle",
+    "rewrite": "Réécrire cette partie"
   },
   "settings": {
     "title": "Réglages de lecture",
@@ -138,6 +143,9 @@
   "crop": {
     "title": "Recadrer la page {number}",
     "hint": "Faites glisser les coins, ou sélectionnez-en un et utilisez les flèches du clavier, pour ne garder que le document.",
+    "apply": "Recadrer"
+  },
+  "area": {
     "corners": {
       "topLeft": "Coin supérieur gauche",
       "topRight": "Coin supérieur droit",
@@ -145,7 +153,25 @@
       "bottomRight": "Coin inférieur droit"
     },
     "reset": "Réinitialiser",
-    "cancel": "Annuler",
-    "apply": "Recadrer"
+    "cancel": "Annuler"
+  },
+  "place": {
+    "title": "Déplacer le texte",
+    "hint": "Faites glisser la zone, ou ses coins, là où le texte doit être écrit. Le texte d’origine reste effacé.",
+    "apply": "Déplacer"
+  },
+  "example": {
+    "title": "Voyez la différence",
+    "hint": "Faites glisser pour comparer une fiche d’école avant et après Dyscan.",
+    "before": "Avant",
+    "after": "Après",
+    "beforeAlt": "Une fiche d’école imprimée en petites lettres très serrées.",
+    "afterAlt": "La même fiche réécrite par Dyscan en OpenDyslexic, avec plus d’espace entre les lettres et les mots.",
+    "slider": "Comparer avant et après",
+    "sliderValue": "{percent} % de la page d’origine affichée"
+  },
+  "footer": {
+    "privacy": "Confidentialité",
+    "source": "Code source ouvert sur GitHub"
   }
 }

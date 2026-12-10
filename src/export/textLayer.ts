@@ -12,6 +12,7 @@ export interface TextLine {
  */
 export function textLines(layout: PageLayout): TextLine[] {
   return layout.paragraphs.flatMap((paragraph) => {
+    if (paragraph.ignored) return []
     if (paragraph.correctedText === undefined) {
       return paragraph.lines.map((line) => ({ text: line.text, box: line.box }))
     }

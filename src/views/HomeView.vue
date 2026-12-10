@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AddPagesButtons from '@/components/AddPagesButtons.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import ConversionExample from '@/components/ConversionExample.vue'
 import DocumentHistory from '@/components/DocumentHistory.vue'
 import HeroIllustration from '@/components/HeroIllustration.vue'
 import { useBatchStore } from '@/stores/batch'
@@ -34,6 +35,8 @@ async function onFiles(files: File[]): Promise<void> {
     <AddPagesButtons @files="onFiles" />
 
     <DocumentHistory />
+
+    <ConversionExample />
 
     <ul class="features">
       <li v-for="feature in features" :key="feature.key" class="feature card">

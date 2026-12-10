@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { paragraphText, type PageLayout } from '@/ocr/layout'
+import { paragraphText, textBoxOf, type Box, type PageLayout } from '@/ocr/layout'
 import type { ReadingSettings } from '@/render/settings'
 
 const props = defineProps<{
@@ -46,6 +46,12 @@ onBeforeUnmount(() => {
 })
 
 const percent = (value: number, total: number) => `${String((value / total) * 100)}%`
+const area = (box: Box) => ({
+  left: percent(box.x0, props.layout.width),
+  top: percent(box.y0, props.layout.height),
+  width: percent(box.x1 - box.x0, props.layout.width),
+  height: percent(box.y1 - box.y0, props.layout.height),
+})
 </script>
 
 <template>
@@ -67,13 +73,13 @@ const percent = (value: number, total: number) => `${String((value / total) * 10
         :key="index"
         type="button"
         class="hotspot no-print"
-        :style="{
-          left: percent(paragraph.box.x0, layout.width),
-          top: percent(paragraph.box.y0, layout.height),
-          width: percent(paragraph.box.x1 - paragraph.box.x0, layout.width),
-          height: percent(paragraph.box.y1 - paragraph.box.y0, layout.height),
-        }"
-        :aria-label="t('document.editParagraph', { text: paragraphText(paragraph).slice(0, 40) })"
+        :class="{ ignored: paragraph.ignored }"
+        :style="area(textBoxOf(paragraph))"
+        :aria-label="
+          t(paragraph.ignored ? 'document.ignoredParagraph' : 'document.editParagraph', {
+            text: paragraphText(paragraph).slice(0, 40),
+          })
+        "
         @click="emit('edit', index)"
       ></button>
     </div>
@@ -116,8 +122,16 @@ const percent = (value: number, total: number) => `${String((value / total) * 10
 
 .hotspot:hover,
 .hotspot:focus-visible {
-  background: rgb(242 184 75 / 20%);
-  outline: 2px solid #f2b84b;
+  background: rgb(255 201 60 / 22%);
+  outline: 3px solid #6d28d9;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.hotspot.ignored {
+  outline: 2px dashed rgb(109 40 217 / 55%);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 .warning {

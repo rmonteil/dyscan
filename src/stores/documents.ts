@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, reactive, ref, shallowReactive, toRaw } from 'vue'
 import { db, type StoredDocument, type StoredPage } from '@/db'
-import { layoutText, type PageLayout } from '@/ocr/layout'
+import { layoutText, type Box, type PageLayout } from '@/ocr/layout'
 import type { BatchPage, PageOrigin } from './batch'
 
 export type PageStatus = 'pending' | 'processing' | 'done' | 'error'
@@ -285,6 +285,29 @@ export const useDocumentsStore = defineStore('documents', () => {
     await saveSummary(document)
   }
 
+  /**
+   * Changes where a paragraph's text is written (null puts it back where it was found), or
+   * whether it is rewritten at all.
+   */
+  async function adjustParagraph(
+    documentId: string,
+    pageId: string,
+    paragraphIndex: number,
+    change: { textBox?: Box | null; ignored?: boolean },
+  ): Promise<void> {
+    const document = getDocument(documentId)
+    const page = document?.pages.find((candidate) => candidate.id === pageId)
+    const paragraph = page?.layout?.paragraphs[paragraphIndex]
+    if (!document || !page || !paragraph) return
+    if (change.textBox === null) delete paragraph.textBox
+    else if (change.textBox) paragraph.textBox = { ...change.textBox }
+    if (change.ignored === false) delete paragraph.ignored
+    else if (change.ignored) paragraph.ignored = true
+    page.revision++
+    await savePage(document, page)
+    await saveSummary(document)
+  }
+
   async function renameDocument(id: string, title: string): Promise<void> {
     const document = await loadDocument(id)
     const trimmed = title.trim()
@@ -330,6 +353,7 @@ export const useDocumentsStore = defineStore('documents', () => {
     processDocument,
     retryPage,
     correctParagraph,
+    adjustParagraph,
     renameDocument,
     deleteDocument,
     search,

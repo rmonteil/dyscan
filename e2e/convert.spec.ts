@@ -59,3 +59,42 @@ test('remembers reading settings', async ({ page }) => {
   await page.getByRole('button', { name: 'Settings' }).click()
   await expect(page.getByRole('radio', { name: 'Lexend' })).toBeChecked()
 })
+
+test('moves a paragraph, leaves another one as it is, and puts it back', async ({ page }) => {
+  test.setTimeout(90_000)
+  await convert(page, ['page-en.png'])
+  const rendered = page.getByTestId('rendered-page')
+  await expect(rendered).toHaveCount(1, { timeout: 60_000 })
+
+  // Move the title lower on the page.
+  const before = await rendered.getAttribute('src')
+  await page.getByRole('button', { name: /Edit the paragraph “The Water Cycle/ }).click()
+  await page.getByRole('button', { name: 'Move the text' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Move the text' })
+  const area = dialog.getByTestId('area')
+  const box = await area.boundingBox()
+  if (!box) throw new Error('area not shown')
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 120, { steps: 5 })
+  await page.mouse.up()
+  await dialog.getByRole('button', { name: 'Move', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(rendered).not.toHaveAttribute('src', before ?? '')
+
+  // Leave it as it is: it is no longer rewritten, nor shown in the reading view.
+  await page.getByRole('button', { name: /Edit the paragraph “The Water Cycle/ }).click()
+  await page.getByRole('button', { name: 'Leave this part as it is' }).click()
+  await expect(page.getByRole('button', { name: /Left as it is: “The Water Cycle/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Reading', exact: true }).click()
+  await expect(page.getByTestId('document-page')).not.toContainText('The Water Cycle')
+
+  // And back.
+  await page.getByRole('button', { name: 'On the image', exact: true }).click()
+  await page.getByRole('button', { name: /Left as it is: “The Water Cycle/ }).click()
+  await page.getByRole('button', { name: 'Rewrite this part' }).click()
+  await page.getByRole('button', { name: /Edit the paragraph “The Water Cycle/ }).click()
+  await page.getByRole('button', { name: 'Put the text back' }).click()
+  await page.getByRole('button', { name: 'Reading', exact: true }).click()
+  await expect(page.getByTestId('document-page').getByRole('heading')).toHaveText('The Water Cycle')
+})
