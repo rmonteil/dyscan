@@ -236,6 +236,13 @@ export const useDocumentsStore = defineStore('documents', () => {
           page.status = 'done'
           if (!document.title) document.title = titleFromLayout(page.layout) ?? ''
         } catch {
+          // Without a network the OCR files may be missing: wait to be online again.
+          if (!navigator.onLine) {
+            page.status = 'pending'
+            page.progress = 0
+            waitForNetwork(id)
+            return
+          }
           page.status = 'error'
         }
         await savePage(document, page)
@@ -244,6 +251,21 @@ export const useDocumentsStore = defineStore('documents', () => {
     } finally {
       running.delete(id)
     }
+  }
+
+  function waitForNetwork(id: string): void {
+    window.addEventListener('online', () => void processDocument(id), { once: true })
+  }
+
+  /** Reads a page that failed again. */
+  async function retryPage(documentId: string, pageId: string): Promise<void> {
+    const document = getDocument(documentId)
+    const page = document?.pages.find((candidate) => candidate.id === pageId)
+    if (!document || page?.status !== 'error') return
+    page.status = 'pending'
+    page.progress = 0
+    await savePage(document, page)
+    await processDocument(documentId)
   }
 
   /** Replaces the text of a paragraph with the user's correction. */
@@ -306,6 +328,7 @@ export const useDocumentsStore = defineStore('documents', () => {
     loadDocument,
     createFromBatch,
     processDocument,
+    retryPage,
     correctParagraph,
     renameDocument,
     deleteDocument,

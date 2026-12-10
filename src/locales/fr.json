@@ -62,7 +62,9 @@
     "downloadPdf": "Télécharger en PDF",
     "share": "Partager",
     "exporting": "Préparation du PDF… {done} sur {total} pages",
-    "exportError": "Le PDF n’a pas pu être créé. Veuillez réessayer."
+    "exportError": "Le PDF n’a pas pu être créé. Veuillez réessayer.",
+    "retry": "Réessayer",
+    "offline": "Vous êtes hors ligne. La lecture du texte reprendra dès que vous serez de nouveau connecté."
   },
   "editor": {
     "title": "Corriger le texte",

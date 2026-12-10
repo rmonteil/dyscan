@@ -80,6 +80,40 @@ describe('documents store', () => {
     expect(extractors.ocr).toHaveBeenCalledTimes(2)
   })
 
+  it('reads a failed page again on request', async () => {
+    const store = useDocumentsStore()
+    setTextExtractors({ ...extractors, ocr: vi.fn().mockRejectedValueOnce(new Error('boom')) })
+    const id = await store.createFromBatch(
+      [batchPage({ kind: 'image', fileName: 'a.jpg' })],
+      new Map(),
+    )
+    await store.processDocument(id)
+    setTextExtractors(extractors)
+    const pageId = store.getDocument(id)?.pages[0]?.id ?? ''
+    await store.retryPage(id, pageId)
+    expect(store.getDocument(id)?.pages[0]?.status).toBe('done')
+  })
+
+  it('waits for the network when reading fails offline', async () => {
+    const store = useDocumentsStore()
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    setTextExtractors({ ...extractors, ocr: vi.fn().mockRejectedValueOnce(new Error('offline')) })
+    const id = await store.createFromBatch(
+      [batchPage({ kind: 'image', fileName: 'a.jpg' })],
+      new Map(),
+    )
+    await store.processDocument(id)
+    expect(store.getDocument(id)?.pages[0]?.status).toBe('pending')
+
+    onLine.mockReturnValue(true)
+    setTextExtractors(extractors)
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => {
+      expect(store.getDocument(id)?.pages[0]?.status).toBe('done')
+    })
+    onLine.mockRestore()
+  })
+
   it('marks a page as failed and carries on', async () => {
     const store = useDocumentsStore()
     setTextExtractors({ ...extractors, ocr: vi.fn().mockRejectedValueOnce(new Error('boom')) })
