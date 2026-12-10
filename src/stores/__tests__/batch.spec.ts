@@ -21,6 +21,7 @@ beforeEach(() => {
       Promise.resolve(turn === 90 ? encoded('rotated', 200, 100) : encoded('image')),
     ),
     cropImage: vi.fn(() => Promise.resolve(encoded('cropped', 50, 60))),
+    warpImage: vi.fn(() => Promise.resolve(encoded('flat', 70, 90))),
     renderPdfPages: vi.fn(async (_file, onPage) => {
       await onPage(encoded('pdf-1'), 1, 2)
       await onPage(encoded('pdf-2'), 2, 2)
@@ -61,6 +62,7 @@ describe('batch store', () => {
         return encoded('image')
       }),
       cropImage: vi.fn(),
+      warpImage: vi.fn(),
       renderPdfPages: vi.fn(),
       createObjectUrl: () => 'blob:x',
       revokeObjectUrl: () => undefined,
@@ -84,6 +86,7 @@ describe('batch store', () => {
     setBatchProcessors({
       normalizeImage: () => Promise.reject(new Error('corrupt')),
       cropImage: vi.fn(),
+      warpImage: vi.fn(),
       renderPdfPages: vi.fn(),
       createObjectUrl: () => 'blob:x',
       revokeObjectUrl: () => undefined,

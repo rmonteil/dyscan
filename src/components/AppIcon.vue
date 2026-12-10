@@ -15,6 +15,10 @@ export type IconName =
   | 'trash'
   | 'rotate'
   | 'crop'
+  | 'straighten'
+  | 'ruler'
+  | 'speaker'
+  | 'stop'
   | 'close'
   | 'left'
   | 'right'
@@ -94,6 +98,24 @@ defineProps<{
     <template v-else-if="name === 'crop'">
       <path d="M6 2v14a2 2 0 0 0 2 2h14" />
       <path d="M2 6h14a2 2 0 0 1 2 2v14" />
+    </template>
+    <template v-else-if="name === 'straighten'">
+      <path d="M5 4l14 2-2 14-13-3z" />
+      <circle cx="5" cy="4" r="1.5" />
+      <circle cx="19" cy="6" r="1.5" />
+      <circle cx="17" cy="20" r="1.5" />
+      <circle cx="4" cy="17" r="1.5" />
+    </template>
+    <template v-else-if="name === 'ruler'">
+      <rect x="2" y="9" width="20" height="6" rx="1" />
+      <path d="M2 5h20M2 19h20" opacity="0.5" />
+    </template>
+    <template v-else-if="name === 'speaker'">
+      <path d="M11 5 6 9H2v6h4l5 4z" />
+      <path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" />
+    </template>
+    <template v-else-if="name === 'stop'">
+      <rect x="6" y="6" width="12" height="12" rx="2" />
     </template>
     <template v-else-if="name === 'close'">
       <path d="M6 6l12 12M18 6 6 18" />

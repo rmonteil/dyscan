@@ -6,10 +6,12 @@ import {
   isPdf,
   isSupportedImage,
   normalizeImage,
+  warpImage,
   type CropRect,
   type EncodedImage,
   type QuarterTurn,
 } from '@/lib/image'
+import type { Quad } from '@/lib/geometry'
 import type { renderPdfPages } from '@/lib/pdf'
 
 export type PageOrigin =
@@ -35,6 +37,7 @@ export interface ImportError {
 export interface BatchProcessors {
   normalizeImage: (source: Blob, turn?: QuarterTurn) => Promise<EncodedImage>
   cropImage: (source: Blob, rect: CropRect) => Promise<EncodedImage>
+  warpImage: (source: Blob, quad: Quad) => Promise<EncodedImage>
   renderPdfPages: typeof renderPdfPages
   createObjectUrl: (blob: Blob) => string
   revokeObjectUrl: (url: string) => void
@@ -43,6 +46,7 @@ export interface BatchProcessors {
 const browserProcessors: BatchProcessors = {
   normalizeImage,
   cropImage,
+  warpImage,
   // pdf.js is large: load it only when a PDF is imported.
   renderPdfPages: async (...args) => (await import('@/lib/pdf')).renderPdfPages(...args),
   createObjectUrl: (blob) => URL.createObjectURL(blob),
@@ -180,6 +184,24 @@ export const useBatchStore = defineStore('batch', () => {
     })
   }
 
+  /** Flattens a sheet photographed at an angle, from its four corners. Like a crop, a PDF
+   * page then loses its text layer and is read with OCR. */
+  async function straightenPage(id: string, quad: Quad): Promise<void> {
+    const page = pages.value[indexOf(id)]
+    if (!page) return
+    const encoded = await processors.warpImage(page.image, quad)
+    const current = pages.value[indexOf(id)]
+    if (!current) return
+    processors.revokeObjectUrl(current.previewUrl)
+    Object.assign(current, {
+      image: encoded.blob,
+      width: encoded.width,
+      height: encoded.height,
+      previewUrl: processors.createObjectUrl(encoded.blob),
+      origin: { kind: 'image', fileName: current.origin.fileName },
+    })
+  }
+
   function dismissErrors(): void {
     errors.value = []
   }
@@ -202,6 +224,7 @@ export const useBatchStore = defineStore('batch', () => {
     movePage,
     rotatePage,
     cropPage,
+    straightenPage,
     dismissErrors,
     clear,
   }
