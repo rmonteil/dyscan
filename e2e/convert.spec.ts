@@ -232,3 +232,32 @@ test('shows the settings one tab at a time in a sheet that keeps the page in vie
   await expect(sheet).toBeHidden()
   await expect(page.getByRole('button', { name: 'Settings' })).toBeFocused()
 })
+
+test('rewrites a photographed worksheet: table cells, centred sentences, no show-through', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await convert(page, ['worksheet-fr.jpg'])
+  await expect(page.getByTestId('rendered-page')).toHaveCount(1, { timeout: 90_000 })
+  await page.getByRole('button', { name: 'Reading', exact: true }).click()
+  const blocks = page.getByTestId('document-page').locator('p, h2')
+  const texts = (await blocks.allInnerTexts()).map((text) => text.replace(/\s+/g, ' ').trim())
+
+  // Table borders and dotted lines are not read as letters, and each cell is its own word.
+  expect(texts.join(' ')).not.toMatch(/[|[\]…]|\.{3}/)
+  const cells = ['mange', 'court', 'regarde', 'téléphone', 'danse', 'nage', 'écrit', 'dort']
+  expect(texts.filter((text) => cells.includes(text)).length).toBeGreaterThanOrEqual(6)
+  expect(
+    texts.some((text) => text.split(' ').filter((word) => cells.includes(word)).length > 1),
+  ).toBe(false)
+  // Centred sentences stay one per paragraph.
+  for (const sentence of [
+    /^Nathan joue aux billes avec ses comme camarades\.$/,
+    /^Le pêcheur a attrapé pendant plusieurs poissons\.$/,
+    /^Dimanche le dernier, je suis allé au cinéma\.$/,
+  ]) {
+    expect(texts.some((text) => sentence.test(text))).toBe(true)
+  }
+  // The text showing through from the back of the sheet is not read.
+  expect(texts.join(' ')).not.toMatch(/loup|oiseaux|boulanger|chaperon/)
+})

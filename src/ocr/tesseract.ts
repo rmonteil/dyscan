@@ -2,6 +2,8 @@ import Tesseract from 'tesseract.js'
 import { deskewImage, normalizeImage, type EncodedImage } from '@/lib/image'
 import { cleanPaper } from '@/render/pageFilters'
 import { OCR_LANGUAGES, ocrAssetPaths } from './assets'
+import { eraseRulings, inkRows, paperLevel, whitenPaper } from './rulings'
+import type { Pixels } from '@/render/pixels'
 import {
   estimateLineHeight,
   groupLinesIntoParagraphs,
@@ -25,10 +27,18 @@ function getWorker(): Promise<Worker> {
     logger: (message) => {
       if (message.status === 'recognizing text') currentListener?.(message.progress)
     },
-  }).catch((error: unknown) => {
-    workerPromise = null
-    throw error
   })
+    .then(async (worker) => {
+      // Tesseract.js reads a page as one uniform block by default: on a worksheet, a slightly
+      // crooked title or a table then gets its words mixed with the lines above and below.
+      // The automatic layout analysis finds the blocks and columns of the page first.
+      await worker.setParameters({ tessedit_pageseg_mode: Tesseract.PSM.AUTO })
+      return worker
+    })
+    .catch((error: unknown) => {
+      workerPromise = null
+      throw error
+    })
   return workerPromise
 }
 
@@ -37,20 +47,34 @@ export function warmUpOcr(): void {
   void getWorker().catch(() => undefined)
 }
 
-function toOcrLine(line: Line): OcrLine {
+function toOcrLine(line: Line, prepared: PreparedImage): OcrLine {
+  const { pixels, paper } = prepared
+  const words = line.words.map((word) => {
+    const rows = pixels && paper ? inkRows(pixels, word.bbox, paper) : word.bbox
+    return {
+      text: word.text,
+      box: { ...word.bbox, y0: rows.y0, y1: rows.y1 },
+      confidence: word.confidence,
+    }
+  })
+  const box =
+    words.length > 0
+      ? {
+          ...line.bbox,
+          y0: Math.min(...words.map((word) => word.box.y0)),
+          y1: Math.max(...words.map((word) => word.box.y1)),
+        }
+      : { ...line.bbox }
   return {
     text: line.text.trim(),
-    box: { ...line.bbox },
+    box,
     lineHeight: estimateLineHeight(
-      line.words.map((word) => word.bbox.y1 - word.bbox.y0),
-      line.bbox.y1 - line.bbox.y0,
+      words.map((word) => word.box.y1 - word.box.y0),
+      box.y1 - box.y0,
+      words.map((word) => word.text),
     ),
     confidence: line.confidence,
-    words: line.words.map((word) => ({
-      text: word.text,
-      box: { ...word.bbox },
-      confidence: word.confidence,
-    })),
+    words,
   }
 }
 
@@ -112,25 +136,38 @@ export async function recognizeWithTesseract(
 }
 
 /**
- * Evens out shadows and uneven lighting before reading: Tesseract separates ink from paper
- * with one threshold for the whole page, which loses the text in the shaded part of a photo.
+ * Prepares a photo for reading. Shadows and uneven lighting are evened out (Tesseract
+ * separates ink from paper with one threshold for the whole page, which loses the text in the
+ * shaded part of a photo), table borders and boxes are erased (they are read as letters and
+ * merge table rows with the text around them), and text showing through from the back of the
+ * sheet is whitened. Only the copy that is read changes: the page image keeps its rulings.
  */
-async function prepareForOcr(image: Blob): Promise<HTMLCanvasElement | Blob> {
+interface PreparedImage {
+  input: HTMLCanvasElement | Blob
+  /** The pixels read, with the paper's luminance, when the photo could be prepared. */
+  pixels?: Pixels
+  paper?: number
+}
+
+async function prepareForOcr(image: Blob): Promise<PreparedImage> {
   try {
     const bitmap = await createImageBitmap(image)
     const canvas = document.createElement('canvas')
     canvas.width = bitmap.width
     canvas.height = bitmap.height
     const context = canvas.getContext('2d', { willReadFrequently: true })
-    if (!context) return image
+    if (!context) return { input: image }
     context.drawImage(bitmap, 0, 0)
     bitmap.close()
     const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
     cleanPaper(pixels)
+    const paper = paperLevel(pixels)
+    eraseRulings(pixels, paper)
+    whitenPaper(pixels, paper)
     context.putImageData(pixels, 0, 0)
-    return canvas
+    return { input: canvas, pixels, paper }
   } catch {
-    return image
+    return { input: image }
   }
 }
 
@@ -142,12 +179,13 @@ async function recognizeImage(
   const worker = await getWorker()
   currentListener = onProgress
   try {
-    const { data } = await worker.recognize(await prepareForOcr(image), {}, { blocks: true })
+    const prepared = await prepareForOcr(image)
+    const { data } = await worker.recognize(prepared.input, {}, { blocks: true })
     const paragraphs = (data.blocks ?? []).flatMap((block) =>
       block.paragraphs.flatMap((paragraph) =>
         groupLinesIntoParagraphs(
           paragraph.lines
-            .map(toOcrLine)
+            .map((line) => toOcrLine(line, prepared))
             .flatMap(splitLine)
             .filter((line) => line.text.length > 0),
         ),

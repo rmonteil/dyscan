@@ -161,14 +161,21 @@ export function inkColor(pixels: Pixels, ink: Uint8Array, paper: Rgb): Rgb | nul
   return [channels[0].percentile(0.5), channels[1].percentile(0.5), channels[2].percentile(0.5)]
 }
 
-/** True when a region is plain paper: no text, picture or edge in it. */
+/**
+ * True when a region is plain paper: no text, picture or edge in it. Faint marks, such as text
+ * showing through from the back of a thin sheet, count as paper: text can be written over them.
+ */
 export function isBlank(pixels: Pixels): boolean {
   const values = new Histogram()
   // Sampling every other pixel is enough and twice as fast.
   for (let i = 0; i < pixels.width * pixels.height; i += 2)
     values.add(luminance(pixels.data, i * 4))
   if (values.total === 0) return true
-  return values.percentile(0.98) - values.percentile(0.02) < 40
+  const range = values.percentile(0.98) - values.percentile(0.02)
+  if (range < 40) return true
+  // Ink is much darker than the paper; a mark showing through is only a little darker.
+  const ink = values.percentile(0.5) * 0.7
+  return range < 100 && values.percentile(0.003) > ink
 }
 
 /** Median colour of the pixels selected (or not selected) by the mask. */

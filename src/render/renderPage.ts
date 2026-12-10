@@ -114,6 +114,28 @@ function spaceRight(
   return regionIsBlank(context, box.x1 + 1, box.y0, space, boxHeight(box)) ? space : 0
 }
 
+/**
+ * Free width to the left of a paragraph: from the previous paragraph on the same rows, or the
+ * page's left margin, over plain paper.
+ */
+function spaceLeft(
+  paragraph: OcrParagraph,
+  layout: PageLayout,
+  context: CanvasRenderingContext2D,
+): number {
+  const { box } = paragraph
+  const leftMargin = Math.min(...layout.paragraphs.map((other) => other.box.x0))
+  let limit = leftMargin
+  for (const other of layout.paragraphs) {
+    if (other === paragraph) continue
+    const sameRows = other.box.y0 < box.y1 && other.box.y1 > box.y0
+    if (sameRows && other.box.x1 <= box.x0 + 1)
+      limit = Math.max(limit, other.box.x1 + leftMargin / 2)
+  }
+  const space = Math.max(0, box.x0 - limit)
+  return regionIsBlank(context, box.x0 - space, box.y0, space - 1, boxHeight(box)) ? space : 0
+}
+
 const rgb = ([r, g, b]: Rgb): string =>
   `rgb(${String(Math.round(r))}, ${String(Math.round(g))}, ${String(Math.round(b))})`
 
@@ -160,6 +182,24 @@ function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   })
 }
 
+/**
+ * A single line (a label, a sentence of a worksheet) that fits nowhere at the smallest size:
+ * wrapped, it would be written over the line below. It stays on one line, as large as the
+ * width allows.
+ */
+function onOneLine(request: FitRequest, fallback: FitResult): FitResult {
+  const width = request.measure(request.text, fallback.fontSize)
+  if (width <= 0) return fallback
+  const fontSize = Math.min(fallback.fontSize, (fallback.fontSize * request.width) / width)
+  return {
+    fontSize,
+    lineHeight: fontSize * request.lineSpacing,
+    lines: [request.text],
+    height: fontSize * 1.2,
+    fits: true,
+  }
+}
+
 /** Height added to the page below a given row, to keep the text at its size. */
 export interface PageInsertion {
   /** Row of the original image where the space is added. */
@@ -182,6 +222,9 @@ interface Plan {
   target: Box
   placed: boolean
   fit: FitResult
+  /** Where the lines start: the paragraph's left edge, or further left for a single line
+   * that grew to the left. */
+  left: number
 }
 
 /**
@@ -248,6 +291,9 @@ export async function renderPage(
     growth: { y: number; free: number } | null
     /** Largest size this paragraph can be written at. */
     best: number
+    /** Free width on the right and left of a single line. */
+    extraWidth: number
+    extraLeft: number
   }
   const drafts: Draft[] = candidates.map(({ paragraph, text }, index) => {
     const lineSize = sizes[index] ?? 0
@@ -255,12 +301,15 @@ export async function renderPage(
     // A text area placed by the reader is used exactly as it is.
     const placed = paragraph.textBox !== undefined
     const target = textBoxOf(paragraph)
-    const extraWidth =
-      !placed && paragraph.lines.length === 1 ? spaceRight(paragraph, layout, sourceContext) : 0
+    // Single lines may also grow to the left (centred sentences on a worksheet, a label
+    // followed by a line to write on), rather than wrap onto the text below them.
+    const singleLine = !placed && paragraph.lines.length === 1
+    const extraWidth = singleLine ? spaceRight(paragraph, layout, sourceContext) : 0
+    const extraLeft = singleLine ? spaceLeft(paragraph, layout, sourceContext) : 0
     const extraHeight = placed ? 0 : spaceBelow(paragraph, layout, sourceContext)
     const request: FitRequest = {
       text,
-      width: boxWidth(target) + extraWidth,
+      width: boxWidth(target) + extraWidth + extraLeft,
       height: boxHeight(target),
       extraHeight,
       fontSize: lineSize,
@@ -285,6 +334,8 @@ export async function renderPage(
       request,
       growth,
       best: growth ? lineSize : fit.fontSize,
+      extraWidth,
+      extraLeft,
     }
   })
 
@@ -299,7 +350,7 @@ export async function renderPage(
   const plans: Plan[] = []
   const insertions: PageInsertion[] = []
   for (const draft of drafts) {
-    const { paragraph, text, lineSize, target, placed, growth } = draft
+    const { paragraph, text, lineSize, target, placed, growth, extraWidth, extraLeft } = draft
     const size = Math.min(lineSize, groupSize.get(lineSize) ?? lineSize)
     const request = {
       ...draft.request,
@@ -313,7 +364,10 @@ export async function renderPage(
       if (needed > 0) insertions.push({ y: growth.y, height: Math.ceil(needed) })
       fit = { ...full, fits: true }
     }
-    plans.push({ paragraph, text, lineSize, target, placed, fit })
+    if (!fit.fits && !placed && paragraph.lines.length === 1) fit = onOneLine(request, fit)
+    const widest = Math.max(0, ...fit.lines.map((line) => request.measure(line, fit.fontSize)))
+    const shift = Math.min(extraLeft, Math.max(0, widest - boxWidth(target) - extraWidth))
+    plans.push({ paragraph, text, lineSize, target, placed, fit, left: target.x0 - shift })
   }
   insertions.sort((a, b) => a.y - b.y)
 
@@ -356,7 +410,7 @@ export async function renderPage(
 
   // 3. Erase the original text and write it again, moved down by the space added above it.
   let overflowing = 0
-  for (const { paragraph, lineSize, target, placed, fit } of plans) {
+  for (const { paragraph, lineSize, target, placed, fit, left } of plans) {
     const dy = shiftY(paragraph.box.y0, insertions) - paragraph.box.y0
     const box = paragraph.box
     const pad = Math.max(2, Math.round(lineSize * 0.25))
@@ -406,7 +460,7 @@ export async function renderPage(
       context.fillStyle =
         settings.paperColor === 'original' ? rgb(paper) : PAPER_COLOR_VALUES[settings.paperColor]
       context.fillRect(
-        target.x0 - pad,
+        left - pad,
         Math.min(top, y),
         widest + pad * 2,
         Math.max(fit.lines.length * fit.lineHeight, boxHeight(target)) + pad,
@@ -418,7 +472,7 @@ export async function renderPage(
         const bandPad = fit.fontSize * 0.2
         context.fillStyle = STRIPE_COLORS[index % 2] ?? STRIPE_COLORS[0]
         context.fillRect(
-          target.x0 - bandPad,
+          left - bandPad,
           middle - fit.lineHeight / 2,
           context.measureText(line).width + bandPad * 2,
           fit.lineHeight,
@@ -430,7 +484,7 @@ export async function renderPage(
     const onDark = background !== null && background[0] + background[1] + background[2] < 384
     const tones = onDark ? TONES_ON_DARK : TONES_ON_LIGHT
     fit.lines.forEach((line, index) => {
-      let x = target.x0
+      let x = left
       for (const segment of colorSegments(line, settings.textColoring)) {
         context.fillStyle = segment.tone === null ? textColor : (tones[segment.tone] ?? textColor)
         context.fillText(segment.text, x, baseline(index))
