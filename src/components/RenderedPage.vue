@@ -126,9 +126,9 @@ const area = (box: Box) => ({
         :alt="t('document.renderedAlt', { number: pageNumber })"
         data-testid="rendered-page"
       />
-      <BusyOverlay v-if="(busy || pending) && url" :label="t('document.updating')" />
       <p v-else-if="failed" class="message">{{ t('document.renderError') }}</p>
       <p v-else class="message">{{ t('document.rendering') }}</p>
+      <BusyOverlay v-if="(busy || pending) && url" :label="t('document.updating')" />
       <button
         v-for="(paragraph, index) in layout.paragraphs"
         :key="index"

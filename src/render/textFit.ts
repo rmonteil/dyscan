@@ -87,3 +87,29 @@ export function fitParagraph(request: FitRequest): FitResult {
   if (inPlace.fits) return inPlace
   return largestFitting(request, request.minFontSize, request.height + request.extraHeight)
 }
+
+/** Sizes closer than this (as a share) are taken to be the same size of the original text. */
+const SAME_SIZE = 0.18
+
+/**
+ * Groups text sizes that are close, and gives each the median of its group. The size read
+ * from a photo varies a little from paragraph to paragraph for the same original size; without
+ * this, two paragraphs of the same size would be rewritten at different sizes.
+ */
+export function harmonizeSizes(sizes: readonly number[]): number[] {
+  const order = sizes.map((size, index) => ({ size, index })).sort((a, b) => a.size - b.size)
+  const result = new Array<number>(sizes.length).fill(0)
+  let group: { size: number; index: number }[] = []
+  const flush = () => {
+    const median = group[Math.floor(group.length / 2)]?.size ?? 0
+    for (const entry of group) result[entry.index] = median
+    group = []
+  }
+  for (const entry of order) {
+    const first = group[0]
+    if (first && entry.size > first.size * (1 + SAME_SIZE)) flush()
+    group.push(entry)
+  }
+  flush()
+  return result
+}

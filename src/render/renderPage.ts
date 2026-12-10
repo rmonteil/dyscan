@@ -27,7 +27,7 @@ import {
   TEXT_COLOR_VALUES,
   type ReadingSettings,
 } from './settings'
-import { fitParagraph, type FitResult } from './textFit'
+import { fitParagraph, harmonizeSizes, type FitRequest, type FitResult } from './textFit'
 
 export interface RenderedPage {
   image: Blob
@@ -199,15 +199,31 @@ export async function renderPage(
 
   // 1. Plan every paragraph on the original image: its size, its lines, and the space
   //    the page needs to grow by, if any.
-  const plans: Plan[] = []
-  const insertions: PageInsertion[] = []
-  for (const paragraph of layout.paragraphs) {
+  const candidates = layout.paragraphs.flatMap((paragraph) => {
     const text = paragraphText(paragraph).trim()
-    if (!text || !isRewritten(paragraph)) continue
-    const lineSize = percentile(
+    if (!text || !isRewritten(paragraph)) return []
+    const measured = percentile(
       paragraph.lines.map((line) => line.lineHeight),
       0.5,
     )
+    return [{ paragraph, text, measured }]
+  })
+  // Paragraphs of the same original size are written at the same size.
+  const sizes = harmonizeSizes(candidates.map((candidate) => candidate.measured))
+
+  interface Draft {
+    paragraph: OcrParagraph
+    text: string
+    lineSize: number
+    target: Box
+    placed: boolean
+    request: FitRequest
+    growth: { y: number; free: number } | null
+    /** Largest size this paragraph can be written at. */
+    best: number
+  }
+  const drafts: Draft[] = candidates.map(({ paragraph, text }, index) => {
+    const lineSize = sizes[index] ?? 0
     // Only single lines (titles, labels) may grow sideways; body text keeps its column.
     // A text area placed by the reader is used exactly as it is.
     const placed = paragraph.textBox !== undefined
@@ -215,7 +231,7 @@ export async function renderPage(
     const extraWidth =
       !placed && paragraph.lines.length === 1 ? spaceRight(paragraph, layout, sourceContext) : 0
     const extraHeight = placed ? 0 : spaceBelow(paragraph, layout, sourceContext)
-    const request = {
+    const request: FitRequest = {
       text,
       width: boxWidth(target) + extraWidth,
       height: boxHeight(target),
@@ -228,15 +244,47 @@ export async function renderPage(
         return sourceContext.measureText(value).width
       },
     }
+    const fit = fitParagraph(request)
+    const growth =
+      settings.keepTextSize && !placed && fit.fontSize < lineSize * 0.98
+        ? growthFor(paragraph, layout, sourceContext, extraHeight, lineSize)
+        : null
+    return {
+      paragraph,
+      text,
+      lineSize,
+      target,
+      placed,
+      request,
+      growth,
+      best: growth ? lineSize : fit.fontSize,
+    }
+  })
+
+  // Within a group of the same size, every paragraph uses the size the most cramped one can
+  // have (text areas placed by the reader do not count), so sizes stay even on the page.
+  const groupSize = new Map<number, number>()
+  for (const draft of drafts) {
+    if (draft.placed) continue
+    groupSize.set(draft.lineSize, Math.min(groupSize.get(draft.lineSize) ?? Infinity, draft.best))
+  }
+
+  const plans: Plan[] = []
+  const insertions: PageInsertion[] = []
+  for (const draft of drafts) {
+    const { paragraph, text, lineSize, target, placed, growth } = draft
+    const size = Math.min(lineSize, groupSize.get(lineSize) ?? lineSize)
+    const request = {
+      ...draft.request,
+      fontSize: size,
+      minFontSize: Math.min(draft.request.minFontSize, size),
+    }
     let fit = fitParagraph(request)
-    if (settings.keepTextSize && !placed && fit.fontSize < lineSize * 0.98) {
-      const insertion = growthFor(paragraph, layout, sourceContext, extraHeight, lineSize)
-      if (insertion) {
-        const full = fitParagraph({ ...request, minFontSize: lineSize, extraHeight: 1e6 })
-        const needed = full.height - (boxHeight(target) + insertion.free)
-        if (needed > 0) insertions.push({ y: insertion.y, height: Math.ceil(needed) })
-        fit = { ...full, fits: true }
-      }
+    if (growth && fit.fontSize < size * 0.98) {
+      const full = fitParagraph({ ...request, minFontSize: size, extraHeight: 1e6 })
+      const needed = full.height - (boxHeight(target) + growth.free)
+      if (needed > 0) insertions.push({ y: growth.y, height: Math.ceil(needed) })
+      fit = { ...full, fits: true }
     }
     plans.push({ paragraph, text, lineSize, target, placed, fit })
   }
