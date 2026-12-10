@@ -47,7 +47,7 @@
     "view": "View",
     "onImage": "On the image",
     "settings": "Settings",
-    "print": "Print or save as PDF",
+    "print": "Print",
     "editHint": "Tap a paragraph to fix a word that was misread.",
     "renderedAlt": "Page {number} rewritten in the reading font",
     "rendering": "Preparing the page…",
@@ -58,7 +58,11 @@
     "rename": "Rename",
     "renamePrompt": "New name for this document",
     "delete": "Delete",
-    "deleteConfirm": "Delete this document from this device? This cannot be undone."
+    "deleteConfirm": "Delete this document from this device? This cannot be undone.",
+    "downloadPdf": "Download PDF",
+    "share": "Share",
+    "exporting": "Preparing the PDF… {done} of {total} pages",
+    "exportError": "The PDF could not be created. Please try again."
   },
   "editor": {
     "title": "Fix the text",

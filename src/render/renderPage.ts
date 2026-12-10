@@ -110,14 +110,17 @@ async function loadFont(family: string): Promise<void> {
   ])
 }
 
-function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+/** JPEG is used for PDF export, which can embed it as is. */
+export type RenderFormat = 'image/webp' | 'image/jpeg'
+
+function canvasToBlob(canvas: HTMLCanvasElement, type: RenderFormat): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => {
         if (blob) resolve(blob)
         else reject(new Error('Could not encode the page'))
       },
-      'image/webp',
+      type,
       0.9,
     )
   })
@@ -132,6 +135,7 @@ export async function renderPage(
   image: Blob,
   layout: PageLayout,
   settings: ReadingSettings,
+  format: RenderFormat = 'image/webp',
 ): Promise<RenderedPage> {
   const family = FONT_FAMILIES[settings.font]
   await loadFont(family)
@@ -228,5 +232,5 @@ export async function renderPage(
     })
   }
 
-  return { image: await canvasToBlob(canvas), overflowing }
+  return { image: await canvasToBlob(canvas, format), overflowing }
 }

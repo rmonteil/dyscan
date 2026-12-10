@@ -6,6 +6,7 @@ import PageText from '@/components/PageText.vue'
 import ParagraphEditor from '@/components/ParagraphEditor.vue'
 import RenderedPage from '@/components/RenderedPage.vue'
 import SettingsPanel from '@/components/SettingsPanel.vue'
+import { canShareFiles } from '@/export/share'
 import { paragraphText } from '@/ocr/layout'
 import { FONT_FAMILIES } from '@/render/settings'
 import { useDocumentsStore } from '@/stores/documents'
@@ -21,6 +22,9 @@ const store = useDocumentsStore()
 const settingsStore = useSettingsStore()
 const document = computed(() => store.getDocument(props.id))
 const loaded = ref(false)
+const exporting = ref<{ done: number; total: number } | null>(null)
+const exportError = ref(false)
+const canShare = canShareFiles()
 const mode = ref<ViewMode>('image')
 const showSettings = ref(false)
 const editing = ref<{ pageId: string; paragraphIndex: number } | null>(null)
@@ -75,6 +79,29 @@ async function remove(): Promise<void> {
   await router.push({ name: 'home' })
 }
 
+async function exportPdf(share: boolean): Promise<void> {
+  const current = document.value
+  if (!current || exporting.value) return
+  exportError.value = false
+  exporting.value = { done: 0, total: current.pages.length }
+  try {
+    const [{ exportDocumentPdf }, { download, shareOrDownload }] = await Promise.all([
+      import('@/export/exportDocument'),
+      import('@/export/share'),
+    ])
+    const title = current.title || t('document.untitled')
+    const file = await exportDocumentPdf(current, settingsStore.settings, title, (done, total) => {
+      exporting.value = { done, total }
+    })
+    if (share) await shareOrDownload(file, title)
+    else download(file)
+  } catch {
+    exportError.value = true
+  } finally {
+    exporting.value = null
+  }
+}
+
 function print(): void {
   window.print()
 }
@@ -125,6 +152,23 @@ watch(
         >
           {{ t('document.settings') }}
         </button>
+        <button
+          type="button"
+          class="button"
+          :disabled="isProcessing || exporting !== null"
+          @click="exportPdf(false)"
+        >
+          {{ t('document.downloadPdf') }}
+        </button>
+        <button
+          v-if="canShare"
+          type="button"
+          class="button"
+          :disabled="isProcessing || exporting !== null"
+          @click="exportPdf(true)"
+        >
+          {{ t('document.share') }}
+        </button>
         <button type="button" class="button" :disabled="isProcessing" @click="print">
           {{ t('document.print') }}
         </button>
@@ -134,6 +178,11 @@ watch(
     </div>
 
     <SettingsPanel v-if="showSettings" class="no-print" />
+
+    <p v-if="exporting" class="no-print" role="status">
+      {{ t('document.exporting', exporting) }}
+    </p>
+    <p v-if="exportError" class="error no-print" role="alert">{{ t('document.exportError') }}</p>
 
     <div v-if="isProcessing" class="progress no-print" role="status">
       <p>{{ t('document.readingProgress', { done: doneCount, total: document.pages.length }) }}</p>
