@@ -53,8 +53,9 @@ function save(): void {
 .paragraph-editor {
   width: min(36rem, calc(100vw - 2rem));
   border: 0;
-  border-radius: 0.75rem;
-  background: var(--color-bg);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-soft);
   color: var(--color-text);
 }
 

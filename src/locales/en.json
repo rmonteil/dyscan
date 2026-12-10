@@ -3,10 +3,24 @@
     "language": "Language"
   },
   "home": {
-    "tagline": "Turn any document into a dyslexia-friendly version.",
-    "intro": "Take photos or import images and PDFs. Dyscan will rewrite their text in a font designed for dyslexic readers.",
+    "tagline": "Reading made easier, one page at a time!",
+    "intro": "Snap a worksheet, a page from a book or a note from school. Dyscan rewrites it in a font that is easier for dyslexic readers.",
     "privacy": "Your documents stay on your device. No account needed.",
-    "privacyLink": "How your data is handled"
+    "privacyLink": "How your data is handled",
+    "features": {
+      "snap": {
+        "title": "Snap or import",
+        "text": "Photos, pictures and PDFs, as many pages as you like."
+      },
+      "font": {
+        "title": "Easier to read",
+        "text": "The text is rewritten right on the page, in a font made for dyslexic readers."
+      },
+      "private": {
+        "title": "Stays with you",
+        "text": "Free, no account, and nothing leaves your device."
+      }
+    }
   },
   "notFound": {
     "title": "Page not found",

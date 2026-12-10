@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import AppIcon from './AppIcon.vue'
 
 const props = withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })
 const emit = defineEmits<{ files: [files: File[]] }>()
@@ -20,9 +21,11 @@ function onChange(event: Event): void {
 <template>
   <div class="add-pages" :class="{ compact: props.compact }">
     <button type="button" class="button primary" @click="cameraInput?.click()">
+      <AppIcon name="camera" />
       {{ props.compact ? t('addPages.anotherPhoto') : t('addPages.takePhoto') }}
     </button>
     <button type="button" class="button" @click="filesInput?.click()">
+      <AppIcon name="folder" />
       {{ t('addPages.importFiles') }}
     </button>
     <input
@@ -54,6 +57,11 @@ function onChange(event: Event): void {
 .add-pages {
   display: grid;
   gap: 0.75rem;
+}
+
+.add-pages:not(.compact) .button {
+  min-height: 60px;
+  font-size: 1.15rem;
 }
 
 .add-pages.compact {

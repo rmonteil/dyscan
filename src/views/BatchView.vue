@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AddPagesButtons from '@/components/AddPagesButtons.vue'
+import AppIcon from '@/components/AppIcon.vue'
 import CropDialog from '@/components/CropDialog.vue'
 import type { CropRect } from '@/lib/image'
 import { useBatchStore } from '@/stores/batch'
@@ -89,28 +90,28 @@ function onDrop(event: DragEvent): void {
             :aria-label="t('batch.moveBefore', { number: index + 1 })"
             @click="batch.movePage(page.id, -1)"
           >
-            ←
+            <AppIcon name="left" />
           </button>
           <button
             type="button"
             :aria-label="t('batch.rotate', { number: index + 1 })"
             @click="batch.rotatePage(page.id)"
           >
-            ↻
+            <AppIcon name="rotate" />
           </button>
           <button
             type="button"
             :aria-label="t('batch.crop', { number: index + 1 })"
             @click="croppingId = page.id"
           >
-            ⛶
+            <AppIcon name="crop" />
           </button>
           <button
             type="button"
             :aria-label="t('batch.remove', { number: index + 1 })"
             @click="batch.removePage(page.id)"
           >
-            ✕
+            <AppIcon name="close" />
           </button>
           <button
             type="button"
@@ -118,7 +119,7 @@ function onDrop(event: DragEvent): void {
             :aria-label="t('batch.moveAfter', { number: index + 1 })"
             @click="batch.movePage(page.id, 1)"
           >
-            →
+            <AppIcon name="right" />
           </button>
         </div>
       </li>
@@ -167,8 +168,8 @@ function onDrop(event: DragEvent): void {
 
 .pages {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 1.25rem;
   padding: 0;
   margin: 1rem 0;
   list-style: none;
@@ -178,6 +179,10 @@ function onDrop(event: DragEvent): void {
   position: relative;
   display: grid;
   gap: 0.5rem;
+  padding: 0.5rem;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-soft);
 }
 
 .page img {
@@ -185,40 +190,56 @@ function onDrop(event: DragEvent): void {
   height: auto;
   aspect-ratio: 1 / 1.414;
   object-fit: contain;
-  background: color-mix(in srgb, var(--color-text) 8%, transparent);
-  border-radius: 0.5rem;
+  background: #fff;
+  border: 1px solid var(--color-line);
+  border-radius: 0.75rem;
 }
 
 .number {
   position: absolute;
-  top: 0.4rem;
-  left: 0.4rem;
-  min-width: 1.6rem;
-  padding: 0 0.4rem;
-  border-radius: 1rem;
-  background: var(--color-accent);
-  color: var(--color-bg);
+  top: -0.6rem;
+  left: -0.6rem;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 3px solid var(--color-bg);
+  border-radius: 50%;
+  background: var(--color-second);
+  color: light-dark(#fff, var(--night));
   font-weight: 700;
-  text-align: center;
 }
 
 .actions {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 0.25rem;
+  gap: 0.2rem;
 }
 
 .actions button {
-  min-height: 44px;
-  font-size: 1.1rem;
-  border: 1px solid color-mix(in srgb, var(--color-text) 25%, transparent);
-  border-radius: 0.4rem;
-  background: transparent;
-  color: inherit;
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 0.75rem;
+  background: light-dark(#f6efe2, #3a3456);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.actions button svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.actions button:hover:not(:disabled) {
+  background: light-dark(#ffe3b8, #4a4270);
 }
 
 .actions button:disabled {
   opacity: 0.3;
+  cursor: not-allowed;
 }
 
 .footer {

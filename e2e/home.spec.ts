@@ -5,7 +5,7 @@ test('shows the home page in French for a French browser', async ({ browser }) =
   const page = await context.newPage()
   await page.goto('/')
   await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
-  await expect(page.getByText("Transformez n'importe quel document")).toBeVisible()
+  await expect(page.getByText('La lecture devient plus facile')).toBeVisible()
   await context.close()
 })
 

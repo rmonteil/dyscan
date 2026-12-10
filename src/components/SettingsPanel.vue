@@ -75,9 +75,14 @@ const store = useSettingsStore()
 .settings-panel {
   display: grid;
   gap: 0.75rem;
-  padding: 1rem;
-  border-radius: 0.75rem;
-  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+  padding: 1.25rem;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-soft);
+}
+
+input[type='range'] {
+  width: 100%;
 }
 
 fieldset {
@@ -91,7 +96,7 @@ fieldset {
 
 legend {
   margin-bottom: 0.25rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .choice {
@@ -104,6 +109,7 @@ legend {
 .range {
   display: grid;
   gap: 0.25rem;
+  font-weight: 600;
 }
 
 h3 {
