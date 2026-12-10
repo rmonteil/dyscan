@@ -1,8 +1,25 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { isRewritten, paragraphText, type PageLayout } from '@/ocr/layout'
+import {
+  colorSegments,
+  TONES_ON_DARK,
+  TONES_ON_LIGHT,
+  type Segment,
+  type TextColoring,
+} from '@/render/coloring'
 
-const props = defineProps<{ layout: PageLayout; stripes?: boolean }>()
+const props = defineProps<{
+  layout: PageLayout
+  stripes?: boolean
+  coloring?: TextColoring
+  /** The page background is dark: decoding colours are lighter. */
+  dark?: boolean
+}>()
+
+const tones = computed(() => (props.dark ? TONES_ON_DARK : TONES_ON_LIGHT))
+const toneStyle = (segment: Segment) =>
+  segment.tone === null ? undefined : { color: tones.value[segment.tone] }
 
 /** Paragraphs noticeably larger than the body text are shown as headings. */
 const blocks = computed(() => {
@@ -18,6 +35,7 @@ const blocks = computed(() => {
         key: index,
         isHeading: median > 0 && height > median * 1.3,
         text: paragraphText(paragraph),
+        segments: colorSegments(paragraphText(paragraph), props.coloring ?? 'none'),
       },
     ]
   })
@@ -27,8 +45,14 @@ const blocks = computed(() => {
 <template>
   <div class="page-text" :class="{ stripes }">
     <template v-for="block in blocks" :key="block.key">
-      <h2 v-if="block.isHeading">{{ block.text }}</h2>
-      <p v-else>{{ block.text }}</p>
+      <component :is="block.isHeading ? 'h2' : 'p'"
+        ><span
+          v-for="(segment, index) in block.segments"
+          :key="index"
+          :style="toneStyle(segment)"
+          >{{ segment.text }}</span
+        ></component
+      >
     </template>
   </div>
 </template>

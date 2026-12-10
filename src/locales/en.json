@@ -186,7 +186,15 @@
     "brightness": "Brightness",
     "contrast": "Contrast",
     "grayscale": "Grey levels",
-    "speechRate": "Reading aloud speed"
+    "speechRate": "Reading aloud speed",
+    "textColoring": "Colours to help reading",
+    "textColorings": {
+      "none": "None",
+      "words": "One word in two",
+      "letters": "b d p q",
+      "syllables": "Syllables"
+    },
+    "darkPage": "Dark page (light text on a dark background)"
   },
   "history": {
     "title": "Your documents",

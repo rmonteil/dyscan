@@ -18,6 +18,7 @@ import {
   percentile,
   type Rgb,
 } from './pixels'
+import { colorSegments, TONES_ON_DARK, TONES_ON_LIGHT } from './coloring'
 import { applyPageFilters, cleanPaper, hasFilters, type PageFilters } from './pageFilters'
 import {
   FONT_FAMILIES,
@@ -394,9 +395,17 @@ export async function renderPage(
         )
       })
     }
-    context.fillStyle = textColor
+    // Colours for decoding (syllables, words, letters), lighter on dark paper.
+    const background = settings.plainBackground && settings.paperColor !== 'original' ? null : paper
+    const onDark = background !== null && background[0] + background[1] + background[2] < 384
+    const tones = onDark ? TONES_ON_DARK : TONES_ON_LIGHT
     fit.lines.forEach((line, index) => {
-      context.fillText(line, target.x0, baseline(index))
+      let x = target.x0
+      for (const segment of colorSegments(line, settings.textColoring)) {
+        context.fillStyle = segment.tone === null ? textColor : (tones[segment.tone] ?? textColor)
+        context.fillText(segment.text, x, baseline(index))
+        x += context.measureText(segment.text).width
+      }
     })
   }
 
@@ -404,6 +413,7 @@ export async function renderPage(
     brightness: settings.brightness,
     contrast: settings.contrast,
     grayscale: settings.grayscale,
+    darkPage: settings.darkPage,
     tint: settings.pageTint === 'none' ? null : PAGE_TINT_VALUES[settings.pageTint],
   }
   if (hasFilters(filters)) {
