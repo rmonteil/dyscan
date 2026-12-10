@@ -3,12 +3,30 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import { BUILT_IN_PRESET_IDS, BUILT_IN_PRESETS, matchesPreset } from '@/render/presets'
-import { FONT_FAMILIES, FONT_LABELS, READING_FONTS, READING_THEMES } from '@/render/settings'
+import {
+  FONT_FAMILIES,
+  FONT_LABELS,
+  PAGE_TINT_VALUES,
+  PAGE_TINTS,
+  PAPER_COLOR_VALUES,
+  PAPER_COLORS,
+  READING_FONTS,
+  READING_THEMES,
+  TEXT_COLOR_VALUES,
+  TEXT_COLORS,
+  type PaperColor,
+} from '@/render/settings'
 import { useSettingsStore } from '@/stores/settings'
 
 const { t } = useI18n()
 const store = useSettingsStore()
 const presetName = ref('')
+
+/** A paper colour only shows on a plain background, so choosing one turns it on. */
+function choosePaper(color: PaperColor): void {
+  store.settings.paperColor = color
+  if (color !== 'original') store.settings.plainBackground = true
+}
 
 function save(): void {
   store.savePreset(presetName.value)
@@ -159,9 +177,88 @@ function save(): void {
       <input v-model="store.settings.plainBackground" type="checkbox" />
       <span>{{ t('settings.plainBackground') }}</span>
     </label>
+    <fieldset>
+      <legend>{{ t('settings.paperColor') }}</legend>
+      <label v-for="color in PAPER_COLORS" :key="color" class="choice swatch">
+        <input
+          type="radio"
+          name="paper-color"
+          :value="color"
+          :checked="store.settings.paperColor === color"
+          @change="choosePaper(color)"
+        />
+        <span
+          class="dot"
+          :class="{ original: color === 'original' }"
+          :style="color === 'original' ? {} : { background: PAPER_COLOR_VALUES[color] }"
+          aria-hidden="true"
+        ></span>
+        <span>{{ t(`settings.paperColors.${color}`) }}</span>
+      </label>
+    </fieldset>
+    <fieldset>
+      <legend>{{ t('settings.textColor') }}</legend>
+      <label v-for="color in TEXT_COLORS" :key="color" class="choice swatch">
+        <input v-model="store.settings.textColor" type="radio" name="text-color" :value="color" />
+        <span
+          class="dot"
+          :class="{ original: color === 'original' }"
+          :style="color === 'original' ? {} : { background: TEXT_COLOR_VALUES[color] }"
+          aria-hidden="true"
+        ></span>
+        <span>{{ t(`settings.textColors.${color}`) }}</span>
+      </label>
+    </fieldset>
+    <label class="choice">
+      <input v-model="store.settings.lineStripes" type="checkbox" />
+      <span>{{ t('settings.lineStripes') }}</span>
+    </label>
     <label class="choice">
       <input v-model="store.settings.keepTextSize" type="checkbox" />
       <span>{{ t('settings.keepTextSize') }}</span>
+    </label>
+
+    <h3>{{ t('settings.wholePage') }}</h3>
+    <label class="choice">
+      <input v-model="store.settings.cleanPaper" type="checkbox" />
+      <span>{{ t('settings.cleanPaper') }}</span>
+    </label>
+    <fieldset>
+      <legend>{{ t('settings.pageTint') }}</legend>
+      <label v-for="tint in PAGE_TINTS" :key="tint" class="choice swatch">
+        <input v-model="store.settings.pageTint" type="radio" name="page-tint" :value="tint" />
+        <span
+          class="dot"
+          :class="{ none: tint === 'none' }"
+          :style="tint === 'none' ? {} : { background: `rgb(${PAGE_TINT_VALUES[tint].join(' ')})` }"
+          aria-hidden="true"
+        ></span>
+        <span>{{ t(`settings.pageTints.${tint}`) }}</span>
+      </label>
+    </fieldset>
+    <label class="range">
+      <span>{{ t('settings.brightness') }}</span>
+      <input
+        v-model.number="store.settings.brightness"
+        type="range"
+        min="-0.5"
+        max="0.5"
+        step="0.05"
+      />
+    </label>
+    <label class="range">
+      <span>{{ t('settings.contrast') }}</span>
+      <input
+        v-model.number="store.settings.contrast"
+        type="range"
+        min="-0.5"
+        max="0.5"
+        step="0.05"
+      />
+    </label>
+    <label class="choice">
+      <input v-model="store.settings.grayscale" type="checkbox" />
+      <span>{{ t('settings.grayscale') }}</span>
     </label>
 
     <h3>{{ t('settings.readingView') }}</h3>
@@ -222,6 +319,22 @@ legend {
   gap: 0.4rem;
   align-items: center;
   min-height: 44px;
+}
+
+.dot {
+  display: inline-block;
+  width: 1.4rem;
+  height: 1.4rem;
+  border: 2px solid var(--color-line);
+  border-radius: 50%;
+}
+
+.dot.none {
+  background: linear-gradient(135deg, #fff 45%, #b42318 45% 55%, #fff 55%);
+}
+
+.dot.original {
+  background: conic-gradient(#fdf6e3 0 25%, #dcebf7 0 50%, #edd1b0 0 75%, #dff3e4 0);
 }
 
 .range {

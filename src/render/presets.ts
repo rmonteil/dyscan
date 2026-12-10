@@ -25,6 +25,14 @@ export const BUILT_IN_PRESETS: Record<BuiltInPresetId, PresetSettings> = {
     lineSpacing: 1.5,
     readingSize: 1.25,
     plainBackground: false,
+    textColor: 'original',
+    paperColor: 'original',
+    lineStripes: false,
+    pageTint: 'none',
+    brightness: 0,
+    contrast: 0,
+    grayscale: false,
+    cleanPaper: false,
     theme: 'cream',
   },
   spaced: {
@@ -34,6 +42,14 @@ export const BUILT_IN_PRESETS: Record<BuiltInPresetId, PresetSettings> = {
     lineSpacing: 1.8,
     readingSize: 1.5,
     plainBackground: true,
+    textColor: 'darkGrey',
+    paperColor: 'peach',
+    lineStripes: false,
+    pageTint: 'none',
+    brightness: 0,
+    contrast: 0,
+    grayscale: false,
+    cleanPaper: false,
     theme: 'peach',
   },
   classic: {
@@ -43,6 +59,14 @@ export const BUILT_IN_PRESETS: Record<BuiltInPresetId, PresetSettings> = {
     lineSpacing: 1.5,
     readingSize: 1.25,
     plainBackground: false,
+    textColor: 'original',
+    paperColor: 'original',
+    lineStripes: false,
+    pageTint: 'none',
+    brightness: 0,
+    contrast: 0,
+    grayscale: false,
+    cleanPaper: false,
     theme: 'white',
   },
   softDark: {
@@ -52,6 +76,14 @@ export const BUILT_IN_PRESETS: Record<BuiltInPresetId, PresetSettings> = {
     lineSpacing: 1.6,
     readingSize: 1.25,
     plainBackground: true,
+    textColor: 'original',
+    paperColor: 'original',
+    lineStripes: false,
+    pageTint: 'none',
+    brightness: 0,
+    contrast: 0,
+    grayscale: false,
+    cleanPaper: false,
     theme: 'dark',
   },
 }
@@ -64,15 +96,9 @@ export interface PersonalPreset {
 }
 
 export function presetOf(settings: ReadingSettings): PresetSettings {
-  return {
-    font: settings.font,
-    letterSpacing: settings.letterSpacing,
-    wordSpacing: settings.wordSpacing,
-    lineSpacing: settings.lineSpacing,
-    readingSize: settings.readingSize,
-    plainBackground: settings.plainBackground,
-    theme: settings.theme,
-  }
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { keepTextSize, ...preset } = settings
+  return preset
 }
 
 /** Whether the settings are those of a preset. */
