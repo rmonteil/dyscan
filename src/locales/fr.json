@@ -80,7 +80,8 @@
     "exportError": "Le PDF n’a pas pu être créé. Veuillez réessayer.",
     "retry": "Réessayer",
     "offline": "Vous êtes hors ligne. La lecture du texte reprendra dès que vous serez de nouveau connecté.",
-    "ignoredParagraph": "Laissé tel quel : « {text} »"
+    "ignoredParagraph": "Laissé tel quel : « {text} »",
+    "renameHint": "Touchez le titre pour renommer le document."
   },
   "editor": {
     "title": "Corriger le texte",
@@ -105,10 +106,46 @@
     "theme": "Fond",
     "themes": {
       "cream": "Crème",
+      "peach": "Pêche",
       "white": "Blanc",
       "dark": "Sombre"
     },
-    "reset": "Réinitialiser les réglages"
+    "reset": "Réinitialiser les réglages",
+    "keepTextSize": "Garder la taille du texte (la page s’allonge si besoin)",
+    "adjust": "Ajuster",
+    "presets": {
+      "title": "Préréglages",
+      "builtIn": {
+        "comfort": {
+          "name": "Confort",
+          "description": "Espacements recommandés, papier crème."
+        },
+        "spaced": {
+          "name": "Très aéré",
+          "description": "Texte grand et très espacé sur papier pêche."
+        },
+        "classic": {
+          "name": "Classique",
+          "description": "Une police simple, légèrement espacée."
+        },
+        "softDark": {
+          "name": "Sombre doux",
+          "description": "Texte clair sur fond sombre. Une question de confort."
+        }
+      },
+      "personal": "Votre préréglage",
+      "saveLabel": "Enregistrer ces réglages comme préréglage",
+      "namePlaceholder": "Nom, par ex. Devoirs de Lucas",
+      "save": "Enregistrer",
+      "delete": "Supprimer le préréglage {name}",
+      "sourcesTitle": "D’où viennent ces préréglages ?",
+      "sources": {
+        "zorzi": "plus d’espace entre les lettres aide les enfants dyslexiques à lire plus vite, avec moins d’erreurs.",
+        "size": "un texte plus grand (18 points) se lit plus facilement avec une dyslexie.",
+        "fonts": "les polices simples sans empattement fonctionnent aussi bien que les polices faites pour la dyslexie.",
+        "colors": "les fonds chauds, comme le pêche, peuvent faciliter la lecture."
+      }
+    }
   },
   "history": {
     "title": "Vos documents",

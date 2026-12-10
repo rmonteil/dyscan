@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import AreaDialog from '@/components/AreaDialog.vue'
+import EditableTitle from '@/components/EditableTitle.vue'
 import PageText from '@/components/PageText.vue'
 import ParagraphEditor from '@/components/ParagraphEditor.vue'
 import RenderedPage from '@/components/RenderedPage.vue'
@@ -132,11 +133,6 @@ function saveCorrection(text: string): void {
   editing.value = null
 }
 
-function rename(): void {
-  const title = window.prompt(t('document.renamePrompt'), document.value?.title ?? '')
-  if (title !== null) void store.renameDocument(props.id, title)
-}
-
 async function remove(): Promise<void> {
   if (!window.confirm(t('document.deleteConfirm'))) return
   await store.deleteDocument(props.id)
@@ -181,7 +177,11 @@ watch(
 
 <template>
   <section v-if="document" class="document" :class="`mode-${mode}`">
-    <h1>{{ document.title || t('document.untitled') }}</h1>
+    <EditableTitle
+      :title="document.title"
+      :placeholder="t('document.untitled')"
+      @rename="store.renameDocument(props.id, $event)"
+    />
 
     <div class="toolbar no-print">
       <div class="tabs" role="group" :aria-label="t('document.view')">
@@ -231,10 +231,6 @@ watch(
         <button type="button" class="chip" :disabled="isProcessing" @click="print">
           <AppIcon name="printer" />
           {{ t('document.print') }}
-        </button>
-        <button type="button" class="chip" @click="rename">
-          <AppIcon name="pencil" />
-          {{ t('document.rename') }}
         </button>
         <button type="button" class="chip danger" @click="remove">
           <AppIcon name="trash" />
@@ -423,19 +419,25 @@ watch(
   border-radius: 0.75rem;
 }
 
+/* Dark grey text on tinted paper rather than pure black on white (BDA style guide). */
 .mode-reading .theme-cream {
-  background: #fdf3d8;
-  color: #1f1f1f;
+  background: #fdf6e3;
+  color: #2b2b2b;
+}
+
+.mode-reading .theme-peach {
+  background: #edd1b0;
+  color: #2b2b2b;
 }
 
 .mode-reading .theme-white {
-  background: #fff;
-  color: #111;
+  background: #fffdf7;
+  color: #1f1f1f;
 }
 
 .mode-reading .theme-dark {
-  background: #1e1e1e;
-  color: #f0ead6;
+  background: #1f2330;
+  color: #ede6d6;
 }
 
 .page-number {

@@ -35,8 +35,11 @@ test('keeps documents on the device, finds, renames and deletes them', async ({ 
   await search.fill('')
 
   await history.getByRole('link').click()
-  page.once('dialog', (dialog) => void dialog.accept('Science homework'))
-  await page.getByRole('button', { name: 'Rename' }).click()
+  // Tap the title to rename the document.
+  await page.getByRole('heading', { level: 1 }).getByRole('button').click()
+  const titleField = page.getByRole('textbox', { name: 'New name for this document' })
+  await titleField.fill('Science homework')
+  await titleField.press('Enter')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Science homework')
 
   page.once('dialog', (dialog) => void dialog.accept())

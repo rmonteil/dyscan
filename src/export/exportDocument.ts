@@ -1,4 +1,4 @@
-import { renderPage } from '@/render/renderPage'
+import { renderPage, shiftY } from '@/render/renderPage'
 import type { ReadingSettings } from '@/render/settings'
 import type { DyscanDocument } from '@/stores/documents'
 import { buildImagePdf, fileNameFor, type PdfImagePage } from './pdf'
@@ -20,12 +20,17 @@ export async function exportDocumentPdf(
       height: page.height,
       paragraphs: [],
     }
-    const { image } = await renderPage(page.image, layout, settings, 'image/jpeg')
+    const rendered = await renderPage(page.image, layout, settings, 'image/jpeg')
+    // The text layer follows the text where the page grew to keep it at its size.
+    const lines = textLines(layout).map(({ text, box }) => {
+      const dy = shiftY(box.y0, rendered.insertions) - box.y0
+      return { text, box: { ...box, y0: box.y0 + dy, y1: box.y1 + dy } }
+    })
     pages.push({
-      jpeg: new Uint8Array(await image.arrayBuffer()),
-      width: layout.width,
-      height: layout.height,
-      lines: textLines(layout),
+      jpeg: new Uint8Array(await rendered.image.arrayBuffer()),
+      width: rendered.width,
+      height: rendered.height,
+      lines,
     })
     onProgress(pages.length, document.pages.length)
   }
