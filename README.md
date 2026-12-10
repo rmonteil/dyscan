@@ -3,8 +3,10 @@
 Dyscan is a free, mobile-first web app that helps dyslexic readers. Take a photo of a document or import a batch of images and PDFs: Dyscan finds the text, erases it and redraws it in place in a dyslexia-friendly font (OpenDyslexic, Lexend, Atkinson Hyperlegible), keeping the original layout and pictures. Documents can be printed, saved as PDF, shared and kept in a history.
 
 - **No account required.** Everything runs and stays on your device. Signing in (email magic link or Google) only syncs your documents across devices.
-- **No AI services, no cost.** Text recognition runs in the browser with open-source tools (Tesseract.js, OpenCV.js, pdf.js).
+- **No AI services, no cost.** Text recognition runs in the browser with open-source tools (Tesseract.js, pdf.js).
 - **English and French** interface.
+- **Accessible**: every screen is checked against WCAG 2.2 AA in CI, and exported PDFs keep an invisible text layer for screen readers.
+- **Works offline** once loaded: saved documents open without a network.
 
 Live at [dyscan.robinmonteil.fr](https://dyscan.robinmonteil.fr) (under construction).
 
@@ -12,23 +14,23 @@ Live at [dyscan.robinmonteil.fr](https://dyscan.robinmonteil.fr) (under construc
 
 - Vue 3, TypeScript (strict), Vite, Vue Router, vue-i18n, installable PWA (vite-plugin-pwa)
 - Quality: ESLint, Prettier, Vitest, Playwright, GitHub Actions
-- On-device OCR and rendering: Tesseract.js, OpenCV.js, pdf.js, Canvas
+- On-device OCR and rendering: Tesseract.js, pdf.js, Canvas 2D (own inpainting and text fitting)
 - Local storage: IndexedDB (Dexie)
 - Sync: Supabase (Postgres with row-level security, Storage, Auth), Resend for sign-in emails
 - Hosting: Netlify
 
 ## Roadmap
 
-| Milestone             | Scope                                                                 |
-| --------------------- | --------------------------------------------------------------------- |
-| 0. Foundation         | Project setup, CI, i18n, PWA shell, deployment                        |
-| 1. Capture            | Camera and batch import of images and PDFs                            |
-| 2. OCR                | On-device text recognition with positions, in-place rewrite prototype |
-| 3. Rendering          | Erase and redraw text on the original image, reading view, print      |
-| 4. Local history      | **MVP**: history, search, settings                                    |
-| 5. Accounts and sync  | Magic link, Google sign-in, Supabase sync                             |
-| 6. Sharing and export | PDF export, native share, expiring public links                       |
-| 7. Polish             | Accessibility audit, offline mode, open-source release                |
+| Milestone             | Scope                                                             | Status      |
+| --------------------- | ----------------------------------------------------------------- | ----------- |
+| 0. Foundation         | Project setup, CI, i18n, PWA shell, deployment                    | Done        |
+| 1. Capture            | Camera and batch import of images and PDFs, reorder, rotate, crop | Done        |
+| 2. OCR                | On-device text recognition with positions                         | Done        |
+| 3. Rendering          | Erase and redraw text on the original image, reading view, print  | Done        |
+| 4. Local history      | **MVP**: history, search, rename, delete, privacy page            | Done        |
+| 5. Accounts and sync  | Magic link, Google sign-in, Supabase sync                         | Not started |
+| 6. Sharing and export | PDF export with a text layer, native share, expiring public links | Links to do |
+| 7. Polish             | Accessibility audit, offline mode, manual block adjustment        | In progress |
 
 ## Getting started
 
