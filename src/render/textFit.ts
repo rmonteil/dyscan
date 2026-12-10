@@ -113,3 +113,16 @@ export function harmonizeSizes(sizes: readonly number[]): number[] {
   flush()
   return result
 }
+
+/** Headings get the letter and word spacing of text at most this many times the body size. */
+const SPACING_CAP = 1.5
+
+/**
+ * The font size that letter and word spacing (in em) are measured against. Spacing scaled with a
+ * large heading pulls its letters far apart, which slows reading rather than helping it, so it
+ * stops growing past 1.5 times the body text size.
+ */
+export function spacingBase(size: number, lineSize: number, bodyLineSize: number): number {
+  if (bodyLineSize <= 0 || lineSize <= bodyLineSize * SPACING_CAP) return size
+  return (size * bodyLineSize * SPACING_CAP) / lineSize
+}

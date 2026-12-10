@@ -28,7 +28,13 @@ import {
   TEXT_COLOR_VALUES,
   type ReadingSettings,
 } from './settings'
-import { fitParagraph, harmonizeSizes, type FitRequest, type FitResult } from './textFit'
+import {
+  fitParagraph,
+  harmonizeSizes,
+  spacingBase,
+  type FitRequest,
+  type FitResult,
+} from './textFit'
 
 export interface RenderedPage {
   image: Blob
@@ -213,8 +219,9 @@ export async function renderPage(
   }
   const applyFont = (context: CanvasRenderingContext2D, lineSize: number, size: number) => {
     context.font = fontFor(lineSize, size)
-    context.letterSpacing = `${String(settings.letterSpacing * size)}px`
-    context.wordSpacing = `${String(settings.wordSpacing * size)}px`
+    const base = spacingBase(size, lineSize, bodySize)
+    context.letterSpacing = `${String(settings.letterSpacing * base)}px`
+    context.wordSpacing = `${String(settings.wordSpacing * base)}px`
   }
 
   // 1. Plan every paragraph on the original image: its size, its lines, and the space

@@ -190,3 +190,18 @@ test('shows the value of each slider and a live preview', async ({ page }) => {
   await page.getByRole('slider', { name: /Space between lines/ }).fill('2')
   await expect(page.getByText('× 2.0')).toBeVisible()
 })
+
+test('offers to hear a single paragraph in the reading view', async ({ page }) => {
+  test.setTimeout(90_000)
+  // Headless browsers have no voices: record what would be said instead.
+  await page.addInitScript(
+    'window.spoken = []; window.speechSynthesis.speak = (u) => { window.spoken.push(u.text) }',
+  )
+  await convert(page, ['page-en.png'])
+  await page.getByRole('button', { name: 'Reading', exact: true }).click()
+  const listen = page.getByRole('button', { name: /Listen to the paragraph “The Water Cycle/ })
+  await expect(listen).toBeVisible({ timeout: 60_000 })
+  await listen.click()
+  await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
+  expect(await page.evaluate('window.spoken')).toEqual(['The Water Cycle'])
+})

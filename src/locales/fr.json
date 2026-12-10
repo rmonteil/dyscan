@@ -90,7 +90,8 @@
     "ruler": "Règle de lecture",
     "zoom": "Taille de la page",
     "zoomTo": "Afficher la page à {percent} %",
-    "zoomShort": "Zoom"
+    "zoomShort": "Zoom",
+    "listenParagraph": "Écouter le paragraphe « {text} »"
   },
   "editor": {
     "title": "Corriger le texte",

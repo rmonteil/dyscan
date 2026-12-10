@@ -73,6 +73,17 @@ function toggleSpeech(): void {
     })
   })
 }
+/** Reads one paragraph of the reading view, for a reader who wants to hear just that part. */
+function listenTo(element: Element): void {
+  speaking.value?.stop()
+  speaking.value = readAloud([element], {
+    language: locale.value,
+    rate: settingsStore.settings.speechRate,
+    onEnd: () => {
+      speaking.value = null
+    },
+  })
+}
 onBeforeUnmount(() => {
   speaking.value?.stop()
 })
@@ -381,7 +392,9 @@ watch(
           :stripes="settingsStore.settings.lineStripes"
           :coloring="settingsStore.settings.textColoring"
           :dark="settingsStore.settings.theme === 'dark'"
+          :listenable="speechAvailable"
           :style="readingStyle"
+          @listen="listenTo"
         />
         <p v-if="page.layout.paragraphs.length === 0" class="pending">
           {{ t('document.noText') }}
