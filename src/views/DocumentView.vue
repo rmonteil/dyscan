@@ -278,7 +278,12 @@ watch(
           :page-number="index + 1"
           @edit="editing = { pageId: page.id, paragraphIndex: $event }"
         />
-        <PageText v-else :layout="page.layout" :style="readingStyle" />
+        <PageText
+          v-else
+          :layout="page.layout"
+          :stripes="settingsStore.settings.lineStripes"
+          :style="readingStyle"
+        />
         <p v-if="page.layout.paragraphs.length === 0" class="pending">
           {{ t('document.noText') }}
         </p>

@@ -18,7 +18,13 @@ import {
   percentile,
   type Rgb,
 } from './pixels'
-import { FONT_FAMILIES, type ReadingSettings } from './settings'
+import {
+  FONT_FAMILIES,
+  PAPER_COLOR_VALUES,
+  STRIPE_COLORS,
+  TEXT_COLOR_VALUES,
+  type ReadingSettings,
+} from './settings'
 import { fitParagraph, type FitResult } from './textFit'
 
 export interface RenderedPage {
@@ -285,10 +291,14 @@ export async function renderPage(
     const ink = inkMask(pixels, rects)
     const erase = dilate(ink, width, height, Math.max(2, Math.round(lineSize * 0.12)))
     const paper = medianColor(pixels, erase, false) ?? [255, 255, 255]
-    const textColor = inkColor(pixels, ink, paper) ?? [17, 17, 17]
+    const textColor =
+      settings.textColor === 'original'
+        ? rgb(inkColor(pixels, ink, paper) ?? [17, 17, 17])
+        : TEXT_COLOR_VALUES[settings.textColor]
     const targetDy = placed ? shiftY(target.y0, insertions) - target.y0 : dy
     if (settings.plainBackground) {
-      context.fillStyle = rgb(paper)
+      context.fillStyle =
+        settings.paperColor === 'original' ? rgb(paper) : PAPER_COLOR_VALUES[settings.paperColor]
       context.fillRect(x, y, width, height)
       if (placed) {
         context.fillRect(target.x0, target.y0 + targetDy, boxWidth(target), boxHeight(target))
@@ -300,14 +310,38 @@ export async function renderPage(
     if (!fit.fits) overflowing++
 
     applyFont(context, lineSize, fit.fontSize)
-    context.fillStyle = rgb(textColor)
     context.textBaseline = 'alphabetic'
-    fit.lines.forEach((line, index) => {
-      context.fillText(
-        line,
-        target.x0,
-        target.y0 + targetDy + fit.fontSize * 0.9 + index * fit.lineHeight,
+    const baseline = (index: number) =>
+      target.y0 + targetDy + fit.fontSize * 0.9 + index * fit.lineHeight
+    if (settings.plainBackground && fit.lines.length > 0) {
+      // Text that grew wider or taller than the original paragraph stays on the plain colour.
+      const widest = Math.max(...fit.lines.map((line) => context.measureText(line).width))
+      const top = baseline(0) - fit.fontSize * 0.35 - fit.lineHeight / 2
+      context.fillStyle =
+        settings.paperColor === 'original' ? rgb(paper) : PAPER_COLOR_VALUES[settings.paperColor]
+      context.fillRect(
+        target.x0 - pad,
+        Math.min(top, y),
+        widest + pad * 2,
+        Math.max(fit.lines.length * fit.lineHeight, boxHeight(target)) + pad,
       )
+    }
+    if (settings.lineStripes) {
+      fit.lines.forEach((line, index) => {
+        const middle = baseline(index) - fit.fontSize * 0.35
+        const bandPad = fit.fontSize * 0.2
+        context.fillStyle = STRIPE_COLORS[index % 2] ?? STRIPE_COLORS[0]
+        context.fillRect(
+          target.x0 - bandPad,
+          middle - fit.lineHeight / 2,
+          context.measureText(line).width + bandPad * 2,
+          fit.lineHeight,
+        )
+      })
+    }
+    context.fillStyle = textColor
+    fit.lines.forEach((line, index) => {
+      context.fillText(line, target.x0, baseline(index))
     })
   }
 

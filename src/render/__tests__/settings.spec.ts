@@ -24,3 +24,16 @@ describe('parseSettings', () => {
     })
   })
 })
+
+describe('colour settings', () => {
+  it('keeps known colours and stripes, and drops unknown ones', () => {
+    expect(
+      parseSettings({ textColor: 'navy', paperColor: 'mint', lineStripes: true }),
+    ).toMatchObject({ textColor: 'navy', paperColor: 'mint', lineStripes: true })
+    expect(parseSettings({ textColor: 'red', paperColor: 3, lineStripes: 'yes' })).toMatchObject({
+      textColor: 'original',
+      paperColor: 'original',
+      lineStripes: false,
+    })
+  })
+})

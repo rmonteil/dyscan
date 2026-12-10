@@ -145,7 +145,26 @@
         "fonts": "les polices simples sans empattement fonctionnent aussi bien que les polices faites pour la dyslexie.",
         "colors": "les fonds chauds, comme le pêche, peuvent faciliter la lecture."
       }
-    }
+    },
+    "paperColor": "Couleur du fond derrière le texte",
+    "paperColors": {
+      "original": "Papier de la page",
+      "cream": "Crème",
+      "peach": "Pêche",
+      "lemon": "Citron",
+      "mint": "Menthe",
+      "sky": "Bleu ciel",
+      "white": "Blanc"
+    },
+    "textColor": "Couleur du texte",
+    "textColors": {
+      "original": "Comme sur la page",
+      "darkGrey": "Gris foncé",
+      "black": "Noir",
+      "navy": "Bleu marine",
+      "brown": "Marron"
+    },
+    "lineStripes": "Colorer une ligne sur deux (pour ne pas sauter de ligne)"
   },
   "history": {
     "title": "Vos documents",

@@ -145,7 +145,26 @@
         "fonts": "plain sans-serif fonts work as well as fonts made for dyslexia.",
         "colors": "warm backgrounds such as peach can make reading easier."
       }
-    }
+    },
+    "paperColor": "Background colour behind the text",
+    "paperColors": {
+      "original": "Page paper",
+      "cream": "Cream",
+      "peach": "Peach",
+      "lemon": "Lemon",
+      "mint": "Mint",
+      "sky": "Sky blue",
+      "white": "White"
+    },
+    "textColor": "Text colour",
+    "textColors": {
+      "original": "As on the page",
+      "darkGrey": "Dark grey",
+      "black": "Black",
+      "navy": "Navy blue",
+      "brown": "Brown"
+    },
+    "lineStripes": "Colour every other line (helps not to skip a line)"
   },
   "history": {
     "title": "Your documents",
