@@ -14,6 +14,7 @@ import { canShareFiles, download, shareOrDownload } from '@/export/share'
 import { paragraphText, textBoxOf } from '@/ocr/layout'
 import type { CropRect } from '@/lib/image'
 import { canSpeak, readAloud, type ReadAloud } from '@/lib/speech'
+import { storedChoice } from '@/lib/storedRef'
 import { FONT_FAMILIES } from '@/render/settings'
 import { useDocumentsStore } from '@/stores/documents'
 import { useSettingsStore } from '@/stores/settings'
@@ -44,6 +45,12 @@ onBeforeUnmount(() => {
 const mode = ref<ViewMode>('image')
 const showSettings = ref(false)
 const showRuler = ref(false)
+/**
+ * How wide the page is drawn, relative to the screen. On a phone a whole A4 page leaves body text
+ * about 8 px high, so readers can make it larger and scroll sideways.
+ */
+const ZOOM_LEVELS = [1, 1.5, 2, 3] as const
+const zoom = storedChoice('dyscan.pageZoom', ZOOM_LEVELS, 1)
 const speechAvailable = canSpeak()
 const speaking = ref<ReadAloud | null>(null)
 
@@ -298,9 +305,28 @@ watch(
           <AppIcon name="printer" />
           {{ t('document.print') }}
         </button>
-        <button type="button" class="chip danger" @click="remove">
-          <AppIcon name="trash" />
-          {{ t('document.delete') }}
+      </div>
+      <div
+        v-show="mode === 'image'"
+        class="zoom"
+        role="group"
+        :aria-label="t('document.zoom')"
+        data-testid="zoom"
+      >
+        <span class="zoom-label" aria-hidden="true">
+          <AppIcon name="search" />
+          {{ t('document.zoomShort') }}
+        </span>
+        <button
+          v-for="level in ZOOM_LEVELS"
+          :key="level"
+          type="button"
+          class="chip zoom-level"
+          :aria-pressed="zoom === level"
+          :aria-label="t('document.zoomTo', { percent: level * 100 })"
+          @click="zoom = level"
+        >
+          {{ level * 100 }} %
         </button>
       </div>
     </div>
@@ -337,16 +363,18 @@ watch(
       <p class="page-number no-print">{{ t('document.pageLabel', { number: index + 1 }) }}</p>
       <template v-if="page.layout">
         <!-- Both views stay mounted, so switching between them is instant. -->
-        <RenderedPage
-          v-show="mode === 'image'"
-          :image="page.image"
-          :layout="page.layout"
-          :revision="page.revision"
-          :settings="settingsStore.settings"
-          :page-number="index + 1"
-          :pending="pendingPages.has(page.id)"
-          @edit="editing = { pageId: page.id, paragraphIndex: $event }"
-        />
+        <div v-show="mode === 'image'" class="zoom-scroll">
+          <RenderedPage
+            :style="{ width: `${String(zoom * 100)}%` }"
+            :image="page.image"
+            :layout="page.layout"
+            :revision="page.revision"
+            :settings="settingsStore.settings"
+            :page-number="index + 1"
+            :pending="pendingPages.has(page.id)"
+            @edit="editing = { pageId: page.id, paragraphIndex: $event }"
+          />
+        </div>
         <PageText
           v-show="mode === 'reading'"
           :layout="page.layout"
@@ -367,6 +395,13 @@ watch(
       </div>
       <p v-else class="pending">{{ t('document.pagePending') }}</p>
     </article>
+
+    <div class="danger-zone no-print">
+      <button type="button" class="chip danger" @click="remove">
+        <AppIcon name="trash" />
+        {{ t('document.delete') }}
+      </button>
+    </div>
 
     <ParagraphEditor
       :text="editingText"
@@ -475,6 +510,54 @@ watch(
   color: light-dark(#b42318, #ff9c8f);
 }
 
+.zoom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.zoom-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-inline-end: 0.25rem;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.zoom-label svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.zoom-level {
+  min-width: 44px;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.zoom-level[aria-pressed='true'] {
+  border-color: var(--color-second);
+  background: var(--color-second);
+  color: light-dark(#fff, var(--night));
+}
+
+/* A zoomed page scrolls sideways inside its own box, so the rest of the screen stays still. */
+.zoom-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border-radius: 0.75rem;
+}
+
+.danger-zone {
+  display: flex;
+  justify-content: center;
+  margin-top: 2.5rem;
+  padding-top: 1.25rem;
+  border-top: 2px dashed var(--color-line);
+}
+
 .progress progress {
   width: 100%;
   height: 0.75rem;
@@ -538,6 +621,14 @@ watch(
   .mode-image .page {
     margin: 0;
     break-after: page;
+  }
+
+  .zoom-scroll {
+    overflow: visible;
+  }
+
+  .zoom-scroll > :deep(.rendered-page) {
+    width: 100% !important;
   }
 
   .mode-image .page :deep(.frame) {

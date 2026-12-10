@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
+import { colorSegments, TONES_ON_DARK, TONES_ON_LIGHT, type Segment } from '@/render/coloring'
 import { BUILT_IN_PRESET_IDS, BUILT_IN_PRESETS, matchesPreset } from '@/render/presets'
 import {
   FONT_FAMILIES,
@@ -19,7 +20,7 @@ import {
 } from '@/render/settings'
 import { useSettingsStore } from '@/stores/settings'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const store = useSettingsStore()
 const presetName = ref('')
 
@@ -28,6 +29,45 @@ function choosePaper(color: PaperColor): void {
   store.settings.paperColor = color
   if (color !== 'original') store.settings.plainBackground = true
 }
+
+/** A sample sentence drawn with the current settings, so a change is seen right away. */
+const previewSegments = computed(() =>
+  colorSegments(t('settings.previewText'), store.settings.textColoring),
+)
+const previewDark = computed(() => store.settings.darkPage)
+const toneStyle = (segment: Segment) =>
+  segment.tone === null
+    ? undefined
+    : { color: (previewDark.value ? TONES_ON_DARK : TONES_ON_LIGHT)[segment.tone] }
+const previewStyle = computed(() => {
+  const s = store.settings
+  if (s.darkPage) return { background: '#1f2330', color: '#ede6d6' }
+  return {
+    background: s.paperColor === 'original' ? '#fdf6e3' : PAPER_COLOR_VALUES[s.paperColor],
+    color: s.textColor === 'original' ? '#2b2b2b' : TEXT_COLOR_VALUES[s.textColor],
+  }
+})
+const previewTextStyle = computed(() => {
+  const s = store.settings
+  return {
+    fontFamily: FONT_FAMILIES[s.font],
+    letterSpacing: `${String(s.letterSpacing)}em`,
+    wordSpacing: `${String(s.wordSpacing)}em`,
+    lineHeight: String(s.lineSpacing + 0.3),
+  }
+})
+
+/** Slider values, shown next to their label so a setting found with a child can be noted. */
+const number = (value: number, digits: number) =>
+  new Intl.NumberFormat(locale.value, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(value)
+const formatEm = (value: number) => `${number(value, 2)} em`
+const formatTimes = (value: number) => `× ${number(value, 1)}`
+const formatShift = (value: number) =>
+  `${value > 0 ? '+' : ''}${number(Math.round(value * 100), 0)} %`
+const formatPx = (rem: number) => `${number(rem * 16, 0)} px`
 
 function save(): void {
   store.savePreset(presetName.value)
@@ -141,172 +181,261 @@ function save(): void {
       </ul>
     </details>
 
-    <h3>{{ t('settings.adjust') }}</h3>
-    <fieldset>
-      <legend>{{ t('settings.font') }}</legend>
-      <label v-for="font in READING_FONTS" :key="font" class="choice">
-        <input v-model="store.settings.font" type="radio" name="font" :value="font" />
-        <span :style="{ fontFamily: FONT_FAMILIES[font] }">{{ FONT_LABELS[font] }}</span>
-      </label>
-    </fieldset>
-
-    <label class="range">
-      <span>{{ t('settings.letterSpacing') }}</span>
-      <input
-        v-model.number="store.settings.letterSpacing"
-        type="range"
-        min="0"
-        max="0.3"
-        step="0.025"
-      />
-    </label>
-    <label class="range">
-      <span>{{ t('settings.wordSpacing') }}</span>
-      <input v-model.number="store.settings.wordSpacing" type="range" min="0" max="1" step="0.05" />
-    </label>
-    <label class="range">
-      <span>{{ t('settings.lineSpacing') }}</span>
-      <input
-        v-model.number="store.settings.lineSpacing"
-        type="range"
-        min="1"
-        max="2.5"
-        step="0.1"
-      />
-    </label>
-    <label class="choice">
-      <input v-model="store.settings.plainBackground" type="checkbox" />
-      <span>{{ t('settings.plainBackground') }}</span>
-    </label>
-    <fieldset>
-      <legend>{{ t('settings.paperColor') }}</legend>
-      <label v-for="color in PAPER_COLORS" :key="color" class="choice swatch">
-        <input
-          type="radio"
-          name="paper-color"
-          :value="color"
-          :checked="store.settings.paperColor === color"
-          @change="choosePaper(color)"
-        />
+    <div class="preview" :style="previewStyle" aria-hidden="true">
+      <span class="preview-label">{{ t('settings.preview') }}</span>
+      <p :style="previewTextStyle">
         <span
-          class="dot"
-          :class="{ original: color === 'original' }"
-          :style="color === 'original' ? {} : { background: PAPER_COLOR_VALUES[color] }"
-          aria-hidden="true"
-        ></span>
-        <span>{{ t(`settings.paperColors.${color}`) }}</span>
-      </label>
-    </fieldset>
-    <fieldset>
-      <legend>{{ t('settings.textColor') }}</legend>
-      <label v-for="color in TEXT_COLORS" :key="color" class="choice swatch">
-        <input v-model="store.settings.textColor" type="radio" name="text-color" :value="color" />
-        <span
-          class="dot"
-          :class="{ original: color === 'original' }"
-          :style="color === 'original' ? {} : { background: TEXT_COLOR_VALUES[color] }"
-          aria-hidden="true"
-        ></span>
-        <span>{{ t(`settings.textColors.${color}`) }}</span>
-      </label>
-    </fieldset>
-    <fieldset>
-      <legend>{{ t('settings.textColoring') }}</legend>
-      <label v-for="coloring in TEXT_COLORINGS" :key="coloring" class="choice">
-        <input
-          v-model="store.settings.textColoring"
-          type="radio"
-          name="text-coloring"
-          :value="coloring"
-        />
-        <span>{{ t(`settings.textColorings.${coloring}`) }}</span>
-      </label>
-    </fieldset>
-    <label class="choice">
-      <input v-model="store.settings.lineStripes" type="checkbox" />
-      <span>{{ t('settings.lineStripes') }}</span>
-    </label>
-    <label class="choice">
-      <input v-model="store.settings.keepTextSize" type="checkbox" />
-      <span>{{ t('settings.keepTextSize') }}</span>
-    </label>
+          v-for="(segment, index) in previewSegments"
+          :key="index"
+          :style="toneStyle(segment)"
+          >{{ segment.text }}</span
+        >
+      </p>
+    </div>
 
-    <h3>{{ t('settings.wholePage') }}</h3>
-    <label class="choice">
-      <input v-model="store.settings.cleanPaper" type="checkbox" />
-      <span>{{ t('settings.cleanPaper') }}</span>
-    </label>
-    <fieldset>
-      <legend>{{ t('settings.pageTint') }}</legend>
-      <label v-for="tint in PAGE_TINTS" :key="tint" class="choice swatch">
-        <input v-model="store.settings.pageTint" type="radio" name="page-tint" :value="tint" />
-        <span
-          class="dot"
-          :class="{ none: tint === 'none' }"
-          :style="tint === 'none' ? {} : { background: `rgb(${PAGE_TINT_VALUES[tint].join(' ')})` }"
-          aria-hidden="true"
-        ></span>
-        <span>{{ t(`settings.pageTints.${tint}`) }}</span>
-      </label>
-    </fieldset>
-    <label class="range">
-      <span>{{ t('settings.brightness') }}</span>
-      <input
-        v-model.number="store.settings.brightness"
-        type="range"
-        min="-0.5"
-        max="0.5"
-        step="0.05"
-      />
-    </label>
-    <label class="range">
-      <span>{{ t('settings.contrast') }}</span>
-      <input
-        v-model.number="store.settings.contrast"
-        type="range"
-        min="-0.5"
-        max="0.5"
-        step="0.05"
-      />
-    </label>
-    <label class="choice">
-      <input v-model="store.settings.darkPage" type="checkbox" />
-      <span>{{ t('settings.darkPage') }}</span>
-    </label>
-    <label class="choice">
-      <input v-model="store.settings.grayscale" type="checkbox" />
-      <span>{{ t('settings.grayscale') }}</span>
-    </label>
+    <details class="group">
+      <summary>
+        <h3>{{ t('settings.sections.text') }}</h3>
+      </summary>
+      <div class="group-body">
+        <fieldset>
+          <legend>{{ t('settings.font') }}</legend>
+          <label v-for="font in READING_FONTS" :key="font" class="choice">
+            <input v-model="store.settings.font" type="radio" name="font" :value="font" />
+            <span :style="{ fontFamily: FONT_FAMILIES[font] }">{{ FONT_LABELS[font] }}</span>
+          </label>
+        </fieldset>
+        <div class="range">
+          <span class="range-label">
+            <label for="setting-letter-spacing">{{ t('settings.letterSpacing') }}</label>
+            <output for="setting-letter-spacing">{{
+              formatEm(store.settings.letterSpacing)
+            }}</output>
+          </span>
+          <input
+            id="setting-letter-spacing"
+            v-model.number="store.settings.letterSpacing"
+            type="range"
+            min="0"
+            max="0.3"
+            step="0.025"
+          />
+        </div>
+        <div class="range">
+          <span class="range-label">
+            <label for="setting-word-spacing">{{ t('settings.wordSpacing') }}</label>
+            <output for="setting-word-spacing">{{ formatEm(store.settings.wordSpacing) }}</output>
+          </span>
+          <input
+            id="setting-word-spacing"
+            v-model.number="store.settings.wordSpacing"
+            type="range"
+            min="0"
+            max="1"
+            step="0.05"
+          />
+        </div>
+        <div class="range">
+          <span class="range-label">
+            <label for="setting-line-spacing">{{ t('settings.lineSpacing') }}</label>
+            <output for="setting-line-spacing">{{
+              formatTimes(store.settings.lineSpacing)
+            }}</output>
+          </span>
+          <input
+            id="setting-line-spacing"
+            v-model.number="store.settings.lineSpacing"
+            type="range"
+            min="1"
+            max="2.5"
+            step="0.1"
+          />
+        </div>
+        <label class="choice">
+          <input v-model="store.settings.keepTextSize" type="checkbox" />
+          <span>{{ t('settings.keepTextSize') }}</span>
+        </label>
+      </div>
+    </details>
 
-    <h3>{{ t('settings.readingView') }}</h3>
-    <label class="range">
-      <span>{{ t('settings.readingSize') }}</span>
-      <input
-        v-model.number="store.settings.readingSize"
-        type="range"
-        min="0.875"
-        max="2.5"
-        step="0.125"
-      />
-    </label>
-    <fieldset>
-      <legend>{{ t('settings.theme') }}</legend>
-      <label v-for="theme in READING_THEMES" :key="theme" class="choice">
-        <input v-model="store.settings.theme" type="radio" name="theme" :value="theme" />
-        <span>{{ t(`settings.themes.${theme}`) }}</span>
-      </label>
-    </fieldset>
+    <details class="group">
+      <summary>
+        <h3>{{ t('settings.sections.colors') }}</h3>
+      </summary>
+      <div class="group-body">
+        <label class="choice">
+          <input v-model="store.settings.plainBackground" type="checkbox" />
+          <span>{{ t('settings.plainBackground') }}</span>
+        </label>
+        <fieldset>
+          <legend>{{ t('settings.paperColor') }}</legend>
+          <label v-for="color in PAPER_COLORS" :key="color" class="choice swatch">
+            <input
+              type="radio"
+              name="paper-color"
+              :value="color"
+              :checked="store.settings.paperColor === color"
+              @change="choosePaper(color)"
+            />
+            <span
+              class="dot"
+              :class="{ original: color === 'original' }"
+              :style="color === 'original' ? {} : { background: PAPER_COLOR_VALUES[color] }"
+              aria-hidden="true"
+            ></span>
+            <span>{{ t(`settings.paperColors.${color}`) }}</span>
+          </label>
+        </fieldset>
+        <fieldset>
+          <legend>{{ t('settings.textColor') }}</legend>
+          <label v-for="color in TEXT_COLORS" :key="color" class="choice swatch">
+            <input
+              v-model="store.settings.textColor"
+              type="radio"
+              name="text-color"
+              :value="color"
+            />
+            <span
+              class="dot"
+              :class="{ original: color === 'original' }"
+              :style="color === 'original' ? {} : { background: TEXT_COLOR_VALUES[color] }"
+              aria-hidden="true"
+            ></span>
+            <span>{{ t(`settings.textColors.${color}`) }}</span>
+          </label>
+        </fieldset>
+      </div>
+    </details>
 
-    <label class="range">
-      <span>{{ t('settings.speechRate') }}</span>
-      <input
-        v-model.number="store.settings.speechRate"
-        type="range"
-        min="0.5"
-        max="1.5"
-        step="0.1"
-      />
-    </label>
+    <details class="group">
+      <summary>
+        <h3>{{ t('settings.sections.aids') }}</h3>
+      </summary>
+      <div class="group-body">
+        <fieldset>
+          <legend>{{ t('settings.textColoring') }}</legend>
+          <label v-for="coloring in TEXT_COLORINGS" :key="coloring" class="choice">
+            <input
+              v-model="store.settings.textColoring"
+              type="radio"
+              name="text-coloring"
+              :value="coloring"
+            />
+            <span>{{ t(`settings.textColorings.${coloring}`) }}</span>
+          </label>
+        </fieldset>
+        <label class="choice">
+          <input v-model="store.settings.lineStripes" type="checkbox" />
+          <span>{{ t('settings.lineStripes') }}</span>
+        </label>
+      </div>
+    </details>
+
+    <details class="group">
+      <summary>
+        <h3>{{ t('settings.sections.wholePage') }}</h3>
+      </summary>
+      <div class="group-body">
+        <label class="choice">
+          <input v-model="store.settings.cleanPaper" type="checkbox" />
+          <span>{{ t('settings.cleanPaper') }}</span>
+        </label>
+        <fieldset>
+          <legend>{{ t('settings.pageTint') }}</legend>
+          <label v-for="tint in PAGE_TINTS" :key="tint" class="choice swatch">
+            <input v-model="store.settings.pageTint" type="radio" name="page-tint" :value="tint" />
+            <span
+              class="dot"
+              :class="{ none: tint === 'none' }"
+              :style="
+                tint === 'none' ? {} : { background: `rgb(${PAGE_TINT_VALUES[tint].join(' ')})` }
+              "
+              aria-hidden="true"
+            ></span>
+            <span>{{ t(`settings.pageTints.${tint}`) }}</span>
+          </label>
+        </fieldset>
+        <div class="range">
+          <span class="range-label">
+            <label for="setting-brightness">{{ t('settings.brightness') }}</label>
+            <output for="setting-brightness">{{ formatShift(store.settings.brightness) }}</output>
+          </span>
+          <input
+            id="setting-brightness"
+            v-model.number="store.settings.brightness"
+            type="range"
+            min="-0.5"
+            max="0.5"
+            step="0.05"
+          />
+        </div>
+        <div class="range">
+          <span class="range-label">
+            <label for="setting-contrast">{{ t('settings.contrast') }}</label>
+            <output for="setting-contrast">{{ formatShift(store.settings.contrast) }}</output>
+          </span>
+          <input
+            id="setting-contrast"
+            v-model.number="store.settings.contrast"
+            type="range"
+            min="-0.5"
+            max="0.5"
+            step="0.05"
+          />
+        </div>
+        <label class="choice">
+          <input v-model="store.settings.darkPage" type="checkbox" />
+          <span>{{ t('settings.darkPage') }}</span>
+        </label>
+        <label class="choice">
+          <input v-model="store.settings.grayscale" type="checkbox" />
+          <span>{{ t('settings.grayscale') }}</span>
+        </label>
+      </div>
+    </details>
+
+    <details class="group">
+      <summary>
+        <h3>{{ t('settings.sections.readingAndVoice') }}</h3>
+      </summary>
+      <div class="group-body">
+        <div class="range">
+          <span class="range-label">
+            <label for="setting-reading-size">{{ t('settings.readingSize') }}</label>
+            <output for="setting-reading-size">{{ formatPx(store.settings.readingSize) }}</output>
+          </span>
+          <input
+            id="setting-reading-size"
+            v-model.number="store.settings.readingSize"
+            type="range"
+            min="0.875"
+            max="2.5"
+            step="0.125"
+          />
+        </div>
+        <fieldset>
+          <legend>{{ t('settings.theme') }}</legend>
+          <label v-for="theme in READING_THEMES" :key="theme" class="choice">
+            <input v-model="store.settings.theme" type="radio" name="theme" :value="theme" />
+            <span>{{ t(`settings.themes.${theme}`) }}</span>
+          </label>
+        </fieldset>
+        <div class="range">
+          <span class="range-label">
+            <label for="setting-speech-rate">{{ t('settings.speechRate') }}</label>
+            <output for="setting-speech-rate">{{ formatTimes(store.settings.speechRate) }}</output>
+          </span>
+          <input
+            id="setting-speech-rate"
+            v-model.number="store.settings.speechRate"
+            type="range"
+            min="0.5"
+            max="1.5"
+            step="0.1"
+          />
+        </div>
+      </div>
+    </details>
 
     <button type="button" class="button link" @click="store.reset()">
       {{ t('settings.reset') }}
@@ -369,6 +498,85 @@ legend {
   display: grid;
   gap: 0.25rem;
   font-weight: 600;
+}
+
+.range-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.5rem;
+}
+
+.range output {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-soft);
+}
+
+.preview {
+  position: sticky;
+  top: 0.5rem;
+  z-index: 1;
+  padding: 0.6rem 1rem;
+  border: 2px solid var(--color-line);
+  border-radius: 1rem;
+  box-shadow: var(--shadow-soft);
+}
+
+.preview-label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 700;
+  opacity: 0.75;
+}
+
+.preview p {
+  margin: 0.25rem 0 0;
+  font-size: 1.2rem;
+}
+
+.group {
+  border-top: 2px solid var(--color-line);
+}
+
+.group summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  cursor: pointer;
+}
+
+.group summary h3 {
+  display: inline;
+  margin: 0;
+}
+
+.group summary::after {
+  content: '';
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-inline-start: auto;
+  border-right: 3px solid currentColor;
+  border-bottom: 3px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.15s ease;
+}
+
+.group[open] summary::after {
+  transform: rotate(-135deg);
+}
+
+.group summary::-webkit-details-marker {
+  display: none;
+}
+
+.group summary {
+  list-style: none;
+}
+
+.group-body {
+  display: grid;
+  gap: 0.75rem;
+  padding-bottom: 0.75rem;
 }
 
 h3 {
@@ -455,6 +663,12 @@ h3.first {
   font-size: 0.9rem;
 }
 
+.sources a {
+  display: inline-block;
+  min-height: 24px;
+  padding-block: 0.15rem;
+}
+
 .sources summary {
   min-height: 44px;
   align-content: center;
@@ -464,7 +678,7 @@ h3.first {
 
 .sources ul {
   display: grid;
-  gap: 0.35rem;
+  gap: 0.5rem;
   margin: 0;
   padding-inline-start: 1.25rem;
 }
