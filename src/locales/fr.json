@@ -84,7 +84,10 @@
     "offline": "Vous êtes hors ligne. La lecture du texte reprendra dès que vous serez de nouveau connecté.",
     "ignoredParagraph": "Laissé tel quel : « {text} »",
     "renameHint": "Touchez le titre pour renommer le document.",
-    "updating": "Mise à jour de la page…"
+    "updating": "Mise à jour de la page…",
+    "listen": "Écouter",
+    "stopListening": "Arrêter",
+    "ruler": "Règle de lecture"
   },
   "editor": {
     "title": "Corriger le texte",
@@ -182,7 +185,8 @@
     },
     "brightness": "Luminosité",
     "contrast": "Contraste",
-    "grayscale": "Niveaux de gris"
+    "grayscale": "Niveaux de gris",
+    "speechRate": "Vitesse de lecture à voix haute"
   },
   "history": {
     "title": "Vos documents",
@@ -254,5 +258,8 @@
     "hintDetected": "La feuille a été trouvée. Ajustez les coins si besoin, puis redressez.",
     "wholeImage": "Image entière",
     "apply": "Redresser"
+  },
+  "ruler": {
+    "handle": "Déplacer la règle de lecture (flèches haut et bas)"
   }
 }

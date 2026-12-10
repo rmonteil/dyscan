@@ -33,6 +33,7 @@ export const BUILT_IN_PRESETS: Record<BuiltInPresetId, PresetSettings> = {
     contrast: 0,
     grayscale: false,
     cleanPaper: false,
+    speechRate: 0.9,
     theme: 'cream',
   },
   spaced: {
@@ -50,6 +51,7 @@ export const BUILT_IN_PRESETS: Record<BuiltInPresetId, PresetSettings> = {
     contrast: 0,
     grayscale: false,
     cleanPaper: false,
+    speechRate: 0.9,
     theme: 'peach',
   },
   classic: {
@@ -67,6 +69,7 @@ export const BUILT_IN_PRESETS: Record<BuiltInPresetId, PresetSettings> = {
     contrast: 0,
     grayscale: false,
     cleanPaper: false,
+    speechRate: 0.9,
     theme: 'white',
   },
   softDark: {
@@ -84,6 +87,7 @@ export const BUILT_IN_PRESETS: Record<BuiltInPresetId, PresetSettings> = {
     contrast: 0,
     grayscale: false,
     cleanPaper: false,
+    speechRate: 0.9,
     theme: 'dark',
   },
 }

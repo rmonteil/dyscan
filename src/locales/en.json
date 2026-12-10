@@ -84,7 +84,10 @@
     "offline": "You are offline. Text recognition will resume when you are back online.",
     "ignoredParagraph": "Left as it is: “{text}”",
     "renameHint": "Tap the title to rename the document.",
-    "updating": "Updating the page…"
+    "updating": "Updating the page…",
+    "listen": "Listen",
+    "stopListening": "Stop",
+    "ruler": "Reading ruler"
   },
   "editor": {
     "title": "Fix the text",
@@ -182,7 +185,8 @@
     },
     "brightness": "Brightness",
     "contrast": "Contrast",
-    "grayscale": "Grey levels"
+    "grayscale": "Grey levels",
+    "speechRate": "Reading aloud speed"
   },
   "history": {
     "title": "Your documents",
@@ -254,5 +258,8 @@
     "hintDetected": "The sheet was found. Adjust the corners if needed, then straighten.",
     "wholeImage": "Whole image",
     "apply": "Straighten"
+  },
+  "ruler": {
+    "handle": "Move the reading ruler (arrow keys up and down)"
   }
 }

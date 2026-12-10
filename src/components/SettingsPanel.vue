@@ -280,6 +280,17 @@ function save(): void {
       </label>
     </fieldset>
 
+    <label class="range">
+      <span>{{ t('settings.speechRate') }}</span>
+      <input
+        v-model.number="store.settings.speechRate"
+        type="range"
+        min="0.5"
+        max="1.5"
+        step="0.1"
+      />
+    </label>
+
     <button type="button" class="button link" @click="store.reset()">
       {{ t('settings.reset') }}
     </button>

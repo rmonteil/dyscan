@@ -70,6 +70,8 @@ export interface ReadingSettings {
   grayscale: boolean
   /** Remove shadows and yellowed paper from photos ("scan" look). */
   cleanPaper: boolean
+  /** Speed of reading aloud, 1 being the voice's normal speed. */
+  speechRate: number
   /** Keep the text at its original size, making the page taller where it no longer fits. */
   keepTextSize: boolean
   /** Text size in the reading view, in rem. */
@@ -92,6 +94,7 @@ export const DEFAULT_SETTINGS: ReadingSettings = {
   contrast: 0,
   grayscale: false,
   cleanPaper: false,
+  speechRate: 0.9,
   keepTextSize: true,
   readingSize: 1.25,
   theme: 'cream',
@@ -141,6 +144,7 @@ export function parseSettings(raw: unknown): ReadingSettings {
     contrast: numberIn(value.contrast, -0.5, 0.5, d.contrast),
     grayscale: typeof value.grayscale === 'boolean' ? value.grayscale : d.grayscale,
     cleanPaper: typeof value.cleanPaper === 'boolean' ? value.cleanPaper : d.cleanPaper,
+    speechRate: numberIn(value.speechRate, 0.5, 1.5, d.speechRate),
     keepTextSize: typeof value.keepTextSize === 'boolean' ? value.keepTextSize : d.keepTextSize,
     readingSize: numberIn(value.readingSize, 0.875, 2.5, d.readingSize),
     theme: isOneOf(READING_THEMES, value.theme) ? value.theme : d.theme,

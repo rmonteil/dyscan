@@ -224,3 +224,9 @@ select {
 .brand:hover .mark {
   transform: rotate(-8deg) scale(1.05);
 }
+
+/* The word being read aloud (CSS Custom Highlight API). */
+::highlight(dyscan-spoken-word) {
+  background-color: #ffc93c;
+  color: #1f1f1f;
+}
