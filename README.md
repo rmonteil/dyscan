@@ -10,7 +10,8 @@ Live at [dyscan.robinmonteil.fr](https://dyscan.robinmonteil.fr) (under construc
 
 ## Tech stack
 
-- Vue 3, TypeScript (strict), Vite, vue-i18n
+- Vue 3, TypeScript (strict), Vite, Vue Router, vue-i18n, installable PWA (vite-plugin-pwa)
+- Quality: ESLint, Prettier, Vitest, Playwright, GitHub Actions
 - On-device OCR and rendering: Tesseract.js, OpenCV.js, pdf.js, Canvas
 - Local storage: IndexedDB (Dexie)
 - Sync: Supabase (Postgres with row-level security, Storage, Auth), Resend for sign-in emails
@@ -18,16 +19,16 @@ Live at [dyscan.robinmonteil.fr](https://dyscan.robinmonteil.fr) (under construc
 
 ## Roadmap
 
-| Milestone | Scope |
-| --- | --- |
-| 0. Foundation | Project setup, CI, i18n, PWA shell, deployment |
-| 1. Capture | Camera and batch import of images and PDFs |
-| 2. OCR | On-device text recognition with positions, in-place rewrite prototype |
-| 3. Rendering | Erase and redraw text on the original image, reading view, print |
-| 4. Local history | **MVP**: history, search, settings |
-| 5. Accounts and sync | Magic link, Google sign-in, Supabase sync |
-| 6. Sharing and export | PDF export, native share, expiring public links |
-| 7. Polish | Accessibility audit, offline mode, open-source release |
+| Milestone             | Scope                                                                 |
+| --------------------- | --------------------------------------------------------------------- |
+| 0. Foundation         | Project setup, CI, i18n, PWA shell, deployment                        |
+| 1. Capture            | Camera and batch import of images and PDFs                            |
+| 2. OCR                | On-device text recognition with positions, in-place rewrite prototype |
+| 3. Rendering          | Erase and redraw text on the original image, reading view, print      |
+| 4. Local history      | **MVP**: history, search, settings                                    |
+| 5. Accounts and sync  | Magic link, Google sign-in, Supabase sync                             |
+| 6. Sharing and export | PDF export, native share, expiring public links                       |
+| 7. Polish             | Accessibility audit, offline mode, open-source release                |
 
 ## Getting started
 
@@ -35,9 +36,13 @@ Requirements: Node.js 22 or later.
 
 ```sh
 npm install
-npm run dev        # start the dev server
-npm run build      # type-check and build for production
-npm run preview    # serve the production build
+npm run dev           # start the dev server
+npm run build         # type-check and build for production
+npm run preview       # serve the production build
+npm run lint          # ESLint
+npm run format        # Prettier
+npm run test:unit     # Vitest
+npm run test:e2e      # Playwright (run `npx playwright install chromium` once)
 ```
 
 Copy `.env.example` to `.env.local` when you need the Supabase settings (milestone 5 onwards). Never commit secrets.

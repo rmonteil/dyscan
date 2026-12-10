@@ -1,7 +1,13 @@
 {
   "app": {
-    "tagline": "Transformez n'importe quel document en version adaptée aux dyslexiques.",
-    "comingSoon": "Dyscan est en construction. Bientôt, vous pourrez prendre en photo ou importer des documents et les lire dans une police pensée pour les lecteurs dyslexiques.",
     "language": "Langue"
+  },
+  "home": {
+    "tagline": "Transformez n'importe quel document en version adaptée aux dyslexiques.",
+    "comingSoon": "Dyscan est en construction. Bientôt, vous pourrez prendre en photo ou importer des documents et les lire dans une police pensée pour les lecteurs dyslexiques."
+  },
+  "notFound": {
+    "title": "Page introuvable",
+    "backHome": "Retour à l'accueil"
   }
 }
