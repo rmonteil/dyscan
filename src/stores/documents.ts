@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, reactive, ref, shallowReactive, toRaw } from 'vue'
 import { db, type StoredDocument, type StoredPage } from '@/db'
 import { layoutText, type Box, type PageLayout } from '@/ocr/layout'
+import type { OcrResult } from '@/ocr/tesseract'
 import type { BatchPage, PageOrigin } from './batch'
 
 export type PageStatus = 'pending' | 'processing' | 'done' | 'error'
@@ -39,8 +40,9 @@ export interface TextExtractors {
     image: Blob,
     size: { width: number; height: number },
     onProgress: (progress: number) => void,
-  ) => Promise<PageLayout>
+  ) => Promise<OcrResult>
   createObjectUrl: (blob: Blob) => string
+  revokeObjectUrl: (url: string) => void
 }
 
 const browserExtractors: TextExtractors = {
@@ -49,6 +51,9 @@ const browserExtractors: TextExtractors = {
   ocr: async (image, size, onProgress) =>
     (await import('@/ocr/tesseract')).recognizeWithTesseract(image, size, onProgress),
   createObjectUrl: (blob) => URL.createObjectURL(blob),
+  revokeObjectUrl: (url) => {
+    URL.revokeObjectURL(url)
+  },
 }
 
 let extractors: TextExtractors = browserExtractors
@@ -215,9 +220,20 @@ export const useDocumentsStore = defineStore('documents', () => {
       const layout = source ? await extractors.pdfText(source, page.origin.pageNumber) : null
       if (layout) return layout
     }
-    return extractors.ocr(page.image, page, (progress) => {
+    const { layout, turned } = await extractors.ocr(page.image, page, (progress) => {
       page.progress = progress
     })
+    if (turned) {
+      // The page was photographed sideways: keep it the right way up.
+      extractors.revokeObjectUrl(page.previewUrl)
+      Object.assign(page, {
+        image: turned.blob,
+        width: turned.width,
+        height: turned.height,
+        previewUrl: extractors.createObjectUrl(turned.blob),
+      })
+    }
+    return layout
   }
 
   /** Reads the text of every pending page, one page at a time, saving each page when done. */

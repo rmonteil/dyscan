@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   estimateLineHeight,
+  isRewritten,
+  splitLine,
   groupLinesIntoParagraphs,
   layoutText,
   unionBox,
@@ -86,5 +88,71 @@ describe('estimateLineHeight', () => {
   it('ignores punctuation and falls back to the box height for short lines', () => {
     expect(estimateLineHeight([3, 13, 13], 17)).toBe(17)
     expect(estimateLineHeight([13], 17)).toBe(17)
+  })
+})
+
+describe('splitLine', () => {
+  const word = (text: string, x0: number, x1: number, confidence = 90) => ({
+    text,
+    box: { x0, y0: 100, x1, y1: 117 },
+    confidence,
+  })
+  const ocrLine = (words: ReturnType<typeof word>[]): OcrLine => ({
+    text: words.map((item) => item.text).join(' '),
+    box: unionBox(words.map((item) => item.box)),
+    lineHeight: 19,
+    confidence: 80,
+    words,
+  })
+
+  it('splits table cells and columns at wide gaps', () => {
+    const parts = splitLine(
+      ocrLine([word('janvier', 50, 120), word('pouvoir', 300, 370), word('propre', 550, 610)]),
+    )
+    expect(parts.map((part) => [part.text, part.box.x0, part.box.x1])).toEqual([
+      ['janvier', 50, 120],
+      ['pouvoir', 300, 370],
+      ['propre', 550, 610],
+    ])
+  })
+
+  it('keeps ordinary word spacing together', () => {
+    const parts = splitLine(ocrLine([word('Les', 50, 80), word('enfants', 88, 160)]))
+    expect(parts.map((part) => part.text)).toEqual(['Les enfants'])
+  })
+
+  it('leaves dotted lines and unsure noise on the page', () => {
+    const parts = splitLine(
+      ocrLine([
+        word('Prénom', 50, 120),
+        word('……………', 125, 300),
+        word('EERE', 305, 350, 12),
+        word('Date', 360, 400),
+      ]),
+    )
+    expect(parts.map((part) => part.text)).toEqual(['Prénom', 'Date'])
+    expect(parts[0]?.confidence).toBe(90)
+  })
+})
+
+describe('isRewritten', () => {
+  const paragraph = (text: string, confidence = 90) => ({
+    box: { x0: 0, y0: 0, x1: 10, y1: 10 },
+    lines: [{ ...line(text, 0, 10), confidence }],
+  })
+
+  it('rewrites confident text', () => {
+    expect(isRewritten(paragraph('Le chat dort'))).toBe(true)
+    expect(isRewritten(paragraph('3'))).toBe(true)
+  })
+
+  it('leaves unsure text, stray marks and ignored paragraphs alone', () => {
+    expect(isRewritten(paragraph('Le chat dort', 30))).toBe(false)
+    expect(isRewritten(paragraph('| / ©'))).toBe(false)
+    expect(isRewritten({ ...paragraph('Le chat dort'), ignored: true })).toBe(false)
+  })
+
+  it('always rewrites what the reader corrected', () => {
+    expect(isRewritten({ ...paragraph('| /', 10), correctedText: 'Le chat' })).toBe(true)
   })
 })

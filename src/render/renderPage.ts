@@ -1,6 +1,7 @@
 import {
   boxHeight,
   boxWidth,
+  isRewritten,
   paragraphText,
   textBoxOf,
   type OcrParagraph,
@@ -19,18 +20,10 @@ import {
 import { FONT_FAMILIES, type ReadingSettings } from './settings'
 import { fitParagraph } from './textFit'
 
-/** Paragraphs recognised with less confidence than this are left as they are. */
-const MIN_CONFIDENCE = 45
-
 export interface RenderedPage {
   image: Blob
   /** Paragraphs that could not fit in their space even at the smallest size. */
   overflowing: number
-}
-
-function paragraphConfidence(paragraph: OcrParagraph): number {
-  const lines = paragraph.lines
-  return lines.reduce((total, line) => total + line.confidence, 0) / Math.max(1, lines.length)
 }
 
 function medianLineHeight(paragraphs: readonly OcrParagraph[]): number {
@@ -154,13 +147,7 @@ export async function renderPage(
 
   for (const paragraph of layout.paragraphs) {
     const text = paragraphText(paragraph).trim()
-    if (
-      !text ||
-      paragraph.ignored === true ||
-      (paragraph.correctedText === undefined &&
-        paragraph.textBox === undefined &&
-        paragraphConfidence(paragraph) < MIN_CONFIDENCE)
-    ) {
+    if (!text || !isRewritten(paragraph)) {
       continue
     }
     const lineSize = percentile(

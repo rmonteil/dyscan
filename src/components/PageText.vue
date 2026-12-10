@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { paragraphText, type PageLayout } from '@/ocr/layout'
+import { isRewritten, paragraphText, type PageLayout } from '@/ocr/layout'
 
 const props = defineProps<{ layout: PageLayout }>()
 
@@ -11,7 +11,7 @@ const blocks = computed(() => {
     .sort((a, b) => a - b)
   const median = heights[Math.floor(heights.length / 2)] ?? 0
   return props.layout.paragraphs.flatMap((paragraph, index) => {
-    if (paragraph.ignored) return []
+    if (!isRewritten(paragraph)) return []
     const height = Math.max(...paragraph.lines.map((line) => line.lineHeight))
     return [
       {
