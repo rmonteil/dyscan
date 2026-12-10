@@ -1,5 +1,5 @@
 import Tesseract from 'tesseract.js'
-import { normalizeImage, type EncodedImage } from '@/lib/image'
+import { deskewImage, normalizeImage, type EncodedImage } from '@/lib/image'
 import { cleanPaper } from '@/render/pageFilters'
 import { OCR_LANGUAGES, ocrAssetPaths } from './assets'
 import {
@@ -67,7 +67,7 @@ const TURNS = [90, 270, 180] as const
 
 export interface OcrResult {
   layout: PageLayout
-  /** The page turned the right way up, when it was photographed sideways or upside down. */
+  /** The page turned the right way up or levelled, when it was photographed sideways, upside down or crooked. */
   turned?: EncodedImage
 }
 
@@ -82,10 +82,17 @@ export async function recognizeWithTesseract(
   onProgress?: ProgressListener,
 ): Promise<OcrResult> {
   const progress = onProgress ?? (() => undefined)
+  // A photo taken a little crooked is levelled first: straight lines read better and are
+  // rewritten straight.
+  const level = await deskewImage(image).catch(() => null)
+  if (level) {
+    image = level.blob
+    size = level
+  }
   const layout = await recognizeImage(image, size, (value) => {
     progress(value * 0.97)
   })
-  let best: OcrResult = { layout }
+  let best: OcrResult = level ? { layout, turned: level } : { layout }
   let bestScore = clearWordCount(layout)
   if (bestScore < FEW_CLEAR_WORDS) {
     for (const [index, turn] of TURNS.entries()) {

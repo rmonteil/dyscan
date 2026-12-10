@@ -47,7 +47,8 @@
       "unsupported": "{name} n'est ni une image ni un PDF.",
       "unreadable": "Impossible de lire {name}."
     },
-    "crop": "Recadrer la page {number}"
+    "crop": "Recadrer la page {number}",
+    "straighten": "Redresser la page {number} (corriger la perspective)"
   },
   "document": {
     "untitled": "Document sans titre",
@@ -244,5 +245,12 @@
   "footer": {
     "privacy": "Confidentialité",
     "source": "Code source ouvert sur GitHub"
+  },
+  "straighten": {
+    "title": "Redresser la page {number}",
+    "hint": "Placez chaque coin sur un coin de la feuille. La page est ensuite mise à plat, comme scannée.",
+    "hintDetected": "La feuille a été trouvée. Ajustez les coins si besoin, puis redressez.",
+    "wholeImage": "Image entière",
+    "apply": "Redresser"
   }
 }

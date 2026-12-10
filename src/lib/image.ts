@@ -1,3 +1,5 @@
+import { detectSheet, estimateSkew, flattenedSize, warpQuad, type Quad } from './geometry'
+
 /** Longest side, in pixels, of a stored page: about an A4 page at 300 dpi. */
 export const MAX_PAGE_SIDE = 3508
 
@@ -142,6 +144,72 @@ export async function cropImage(source: Blob, rect: CropRect): Promise<EncodedIm
       area.width,
       area.height,
     )
+    return await encodeCanvas(canvas)
+  } finally {
+    bitmap.close()
+  }
+}
+
+/** Decodes an image into a canvas no larger than `maxSide`, for quick analysis. */
+async function smallPixels(source: Blob, maxSide: number): Promise<ImageData> {
+  const bitmap = await createImageBitmap(source)
+  try {
+    const size = fitWithin(bitmap, maxSide)
+    const { canvas, context } = createCanvas(size)
+    context.drawImage(bitmap, 0, 0, size.width, size.height)
+    return context.getImageData(0, 0, canvas.width, canvas.height)
+  } finally {
+    bitmap.close()
+  }
+}
+
+/** Corners of the sheet of paper in a photo, or null when no sheet stands out. */
+export async function findSheet(source: Blob): Promise<Quad | null> {
+  return detectSheet(await smallPixels(source, 400))
+}
+
+/** Flattens the sheet whose corners are `quad` into an upright rectangle (perspective fix). */
+export async function warpImage(source: Blob, quad: Quad): Promise<EncodedImage> {
+  const bitmap = await createImageBitmap(source)
+  let pixels: ImageData
+  try {
+    const { canvas, context } = createCanvas(bitmap)
+    context.drawImage(bitmap, 0, 0)
+    pixels = context.getImageData(0, 0, canvas.width, canvas.height)
+  } finally {
+    bitmap.close()
+  }
+  const size = flattenedSize(quad, pixels, MAX_PAGE_SIDE)
+  const warped = warpQuad(pixels, quad, size)
+  if (!warped) throw new Error('These corners do not make a sheet')
+  const { canvas, context } = createCanvas(size)
+  const output = context.createImageData(warped.width, warped.height)
+  output.data.set(warped.data)
+  context.putImageData(output, 0, 0)
+  return encodeCanvas(canvas)
+}
+
+/** Smallest slant worth fixing, in degrees: below this, lines read as straight. */
+const MIN_SKEW = 0.5
+
+/**
+ * Turns a page whose text lines slant slightly (a photo taken a little crooked) so the lines
+ * are level. Returns null when the page is already straight.
+ */
+export async function deskewImage(source: Blob): Promise<EncodedImage | null> {
+  const angle = estimateSkew(await smallPixels(source, 800))
+  if (Math.abs(angle) < MIN_SKEW) return null
+  const bitmap = await createImageBitmap(source)
+  try {
+    const { canvas, context } = createCanvas(bitmap)
+    // The corners uncovered by the turn take the colour of the paper's corner.
+    context.drawImage(bitmap, 0, 0)
+    const corner = context.getImageData(2, 2, 1, 1).data
+    context.fillStyle = `rgb(${String(corner[0] ?? 255)} ${String(corner[1] ?? 255)} ${String(corner[2] ?? 255)})`
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    context.translate(canvas.width / 2, canvas.height / 2)
+    context.rotate((-angle * Math.PI) / 180)
+    context.drawImage(bitmap, -canvas.width / 2, -canvas.height / 2)
     return await encodeCanvas(canvas)
   } finally {
     bitmap.close()

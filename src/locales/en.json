@@ -47,7 +47,8 @@
       "unsupported": "{name} is not an image or a PDF.",
       "unreadable": "{name} could not be read."
     },
-    "crop": "Crop page {number}"
+    "crop": "Crop page {number}",
+    "straighten": "Straighten page {number} (fix the perspective)"
   },
   "document": {
     "untitled": "Untitled document",
@@ -244,5 +245,12 @@
   "footer": {
     "privacy": "Privacy",
     "source": "Open-source code on GitHub"
+  },
+  "straighten": {
+    "title": "Straighten page {number}",
+    "hint": "Drag each corner onto a corner of the sheet. The page is then flattened, as if scanned.",
+    "hintDetected": "The sheet was found. Adjust the corners if needed, then straighten.",
+    "wholeImage": "Whole image",
+    "apply": "Straighten"
   }
 }

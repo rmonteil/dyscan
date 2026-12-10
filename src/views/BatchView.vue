@@ -5,7 +5,9 @@ import { useRouter } from 'vue-router'
 import AddPagesButtons from '@/components/AddPagesButtons.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AreaDialog from '@/components/AreaDialog.vue'
-import { FULL_CROP, type CropRect } from '@/lib/image'
+import StraightenDialog from '@/components/StraightenDialog.vue'
+import type { Quad } from '@/lib/geometry'
+import { FULL_CROP, findSheet, type CropRect } from '@/lib/image'
 import { useBatchStore } from '@/stores/batch'
 import { useDocumentsStore } from '@/stores/documents'
 
@@ -25,6 +27,28 @@ function applyCrop(rect: CropRect): void {
   const id = croppingId.value
   croppingId.value = null
   if (id) void batch.cropPage(id, rect)
+}
+
+const straighteningId = ref<string | null>(null)
+const detectedSheet = ref<Quad | null>(null)
+const straightening = computed(() => {
+  const index = batch.pages.findIndex((page) => page.id === straighteningId.value)
+  const page = batch.pages[index]
+  return page ? { url: page.previewUrl, number: index + 1 } : null
+})
+
+/** Opens the corners dialog, with the corners on the sheet found in the photo, if any. */
+async function startStraightening(id: string): Promise<void> {
+  const page = batch.pages.find((candidate) => candidate.id === id)
+  if (!page) return
+  detectedSheet.value = await findSheet(page.image).catch(() => null)
+  straighteningId.value = id
+}
+
+function applyStraighten(quad: Quad): void {
+  const id = straighteningId.value
+  straighteningId.value = null
+  if (id) void batch.straightenPage(id, quad)
 }
 
 onMounted(() => {
@@ -108,6 +132,13 @@ function onDrop(event: DragEvent): void {
           </button>
           <button
             type="button"
+            :aria-label="t('batch.straighten', { number: index + 1 })"
+            @click="startStraightening(page.id)"
+          >
+            <AppIcon name="straighten" />
+          </button>
+          <button
+            type="button"
             :aria-label="t('batch.remove', { number: index + 1 })"
             @click="batch.removePage(page.id)"
           >
@@ -135,6 +166,14 @@ function onDrop(event: DragEvent): void {
       :apply-label="t('crop.apply')"
       @apply="applyCrop"
       @close="croppingId = null"
+    />
+
+    <StraightenDialog
+      :image-url="straightening?.url ?? null"
+      :detected="detectedSheet"
+      :title="t('straighten.title', { number: straightening?.number ?? 0 })"
+      @apply="applyStraighten"
+      @close="straighteningId = null"
     />
 
     <div class="footer">
