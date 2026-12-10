@@ -88,6 +88,14 @@ const placingArea = computed(() => {
   }
 })
 
+/** Pages with a change being saved, shown with a loader until they are drawn again. */
+const pendingPages = ref(new Set<string>())
+
+function whilePending(pageId: string, work: Promise<unknown>): void {
+  pendingPages.value.add(pageId)
+  void work.finally(() => pendingPages.value.delete(pageId))
+}
+
 function startPlacing(): void {
   placing.value = editing.value
   editing.value = null
@@ -99,20 +107,28 @@ function applyPlace(rect: CropRect): void {
   placing.value = null
   if (!target || !found) return
   const { width, height } = found.layout
-  void store.adjustParagraph(props.id, target.pageId, target.paragraphIndex, {
-    textBox: {
-      x0: Math.round(rect.x * width),
-      y0: Math.round(rect.y * height),
-      x1: Math.round((rect.x + rect.width) * width),
-      y1: Math.round((rect.y + rect.height) * height),
-    },
-  })
+  whilePending(
+    target.pageId,
+    store.adjustParagraph(props.id, target.pageId, target.paragraphIndex, {
+      textBox: {
+        x0: Math.round(rect.x * width),
+        y0: Math.round(rect.y * height),
+        x1: Math.round((rect.x + rect.width) * width),
+        y1: Math.round((rect.y + rect.height) * height),
+      },
+    }),
+  )
 }
 
 function adjustEditing(change: { textBox?: null; ignored?: boolean }): void {
   const target = editing.value
   editing.value = null
-  if (target) void store.adjustParagraph(props.id, target.pageId, target.paragraphIndex, change)
+  if (target) {
+    whilePending(
+      target.pageId,
+      store.adjustParagraph(props.id, target.pageId, target.paragraphIndex, change),
+    )
+  }
 }
 
 const readingStyle = computed(() => {
@@ -128,7 +144,10 @@ const readingStyle = computed(() => {
 
 function saveCorrection(text: string): void {
   if (editing.value) {
-    void store.correctParagraph(props.id, editing.value.pageId, editing.value.paragraphIndex, text)
+    whilePending(
+      editing.value.pageId,
+      store.correctParagraph(props.id, editing.value.pageId, editing.value.paragraphIndex, text),
+    )
   }
   editing.value = null
 }
@@ -269,17 +288,19 @@ watch(
     >
       <p class="page-number no-print">{{ t('document.pageLabel', { number: index + 1 }) }}</p>
       <template v-if="page.layout">
+        <!-- Both views stay mounted, so switching between them is instant. -->
         <RenderedPage
-          v-if="mode === 'image'"
+          v-show="mode === 'image'"
           :image="page.image"
           :layout="page.layout"
           :revision="page.revision"
           :settings="settingsStore.settings"
           :page-number="index + 1"
+          :pending="pendingPages.has(page.id)"
           @edit="editing = { pageId: page.id, paragraphIndex: $event }"
         />
         <PageText
-          v-else
+          v-show="mode === 'reading'"
           :layout="page.layout"
           :stripes="settingsStore.settings.lineStripes"
           :style="readingStyle"

@@ -48,7 +48,8 @@
       "unreadable": "Impossible de lire {name}."
     },
     "crop": "Recadrer la page {number}",
-    "straighten": "Redresser la page {number} (corriger la perspective)"
+    "straighten": "Redresser la page {number} (corriger la perspective)",
+    "working": "Un instant…"
   },
   "document": {
     "untitled": "Document sans titre",
@@ -82,7 +83,8 @@
     "retry": "Réessayer",
     "offline": "Vous êtes hors ligne. La lecture du texte reprendra dès que vous serez de nouveau connecté.",
     "ignoredParagraph": "Laissé tel quel : « {text} »",
-    "renameHint": "Touchez le titre pour renommer le document."
+    "renameHint": "Touchez le titre pour renommer le document.",
+    "updating": "Mise à jour de la page…"
   },
   "editor": {
     "title": "Corriger le texte",

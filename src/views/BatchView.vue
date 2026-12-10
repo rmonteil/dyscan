@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import AddPagesButtons from '@/components/AddPagesButtons.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AreaDialog from '@/components/AreaDialog.vue'
+import BusyOverlay from '@/components/BusyOverlay.vue'
 import StraightenDialog from '@/components/StraightenDialog.vue'
 import type { Quad } from '@/lib/geometry'
 import { FULL_CROP, findSheet, type CropRect } from '@/lib/image'
@@ -31,6 +32,8 @@ function applyCrop(rect: CropRect): void {
 
 const straighteningId = ref<string | null>(null)
 const detectedSheet = ref<Quad | null>(null)
+/** Page whose sheet is being looked for, before the corners dialog opens. */
+const finding = ref<string | null>(null)
 const straightening = computed(() => {
   const index = batch.pages.findIndex((page) => page.id === straighteningId.value)
   const page = batch.pages[index]
@@ -41,7 +44,9 @@ const straightening = computed(() => {
 async function startStraightening(id: string): Promise<void> {
   const page = batch.pages.find((candidate) => candidate.id === id)
   if (!page) return
+  finding.value = id
   detectedSheet.value = await findSheet(page.image).catch(() => null)
+  finding.value = null
   straighteningId.value = id
 }
 
@@ -107,6 +112,10 @@ function onDrop(event: DragEvent): void {
           loading="lazy"
         />
         <span class="number" aria-hidden="true">{{ index + 1 }}</span>
+        <BusyOverlay
+          v-if="batch.busyIds.has(page.id) || finding === page.id"
+          :label="t('batch.working')"
+        />
         <div class="actions">
           <button
             type="button"

@@ -48,7 +48,8 @@
       "unreadable": "{name} could not be read."
     },
     "crop": "Crop page {number}",
-    "straighten": "Straighten page {number} (fix the perspective)"
+    "straighten": "Straighten page {number} (fix the perspective)",
+    "working": "Working…"
   },
   "document": {
     "untitled": "Untitled document",
@@ -82,7 +83,8 @@
     "retry": "Try again",
     "offline": "You are offline. Text recognition will resume when you are back online.",
     "ignoredParagraph": "Left as it is: “{text}”",
-    "renameHint": "Tap the title to rename the document."
+    "renameHint": "Tap the title to rename the document.",
+    "updating": "Updating the page…"
   },
   "editor": {
     "title": "Fix the text",

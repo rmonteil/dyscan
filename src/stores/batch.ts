@@ -202,6 +202,18 @@ export const useBatchStore = defineStore('batch', () => {
     })
   }
 
+  /** Pages being turned, cropped or straightened, shown with a loader. */
+  const busyIds = ref(new Set<string>())
+
+  async function whileBusy(id: string, work: () => Promise<void>): Promise<void> {
+    busyIds.value.add(id)
+    try {
+      await work()
+    } finally {
+      busyIds.value.delete(id)
+    }
+  }
+
   function dismissErrors(): void {
     errors.value = []
   }
@@ -222,9 +234,10 @@ export const useBatchStore = defineStore('batch', () => {
     addFiles,
     removePage,
     movePage,
-    rotatePage,
-    cropPage,
-    straightenPage,
+    busyIds,
+    rotatePage: (id: string) => whileBusy(id, () => rotatePage(id)),
+    cropPage: (id: string, rect: CropRect) => whileBusy(id, () => cropPage(id, rect)),
+    straightenPage: (id: string, quad: Quad) => whileBusy(id, () => straightenPage(id, quad)),
     dismissErrors,
     clear,
   }
