@@ -61,3 +61,36 @@ select {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.button {
+  min-height: 48px;
+  padding: 0.6rem 1.1rem;
+  border: 2px solid var(--color-accent);
+  border-radius: 0.6rem;
+  background: transparent;
+  color: var(--color-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button.primary {
+  background: var(--color-accent);
+  color: var(--color-bg);
+}
+
+.button.link {
+  border-color: transparent;
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.button:focus-visible,
+button:focus-visible,
+select:focus-visible {
+  outline: 3px solid #f2b84b;
+  outline-offset: 2px;
+}
