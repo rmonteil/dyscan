@@ -351,6 +351,8 @@ watch(
           v-show="mode === 'reading'"
           :layout="page.layout"
           :stripes="settingsStore.settings.lineStripes"
+          :coloring="settingsStore.settings.textColoring"
+          :dark="settingsStore.settings.theme === 'dark'"
           :style="readingStyle"
         />
         <p v-if="page.layout.paragraphs.length === 0" class="pending">

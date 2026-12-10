@@ -12,6 +12,7 @@ import {
   PAPER_COLORS,
   READING_FONTS,
   READING_THEMES,
+  TEXT_COLORINGS,
   TEXT_COLOR_VALUES,
   TEXT_COLORS,
   type PaperColor,
@@ -209,6 +210,18 @@ function save(): void {
         <span>{{ t(`settings.textColors.${color}`) }}</span>
       </label>
     </fieldset>
+    <fieldset>
+      <legend>{{ t('settings.textColoring') }}</legend>
+      <label v-for="coloring in TEXT_COLORINGS" :key="coloring" class="choice">
+        <input
+          v-model="store.settings.textColoring"
+          type="radio"
+          name="text-coloring"
+          :value="coloring"
+        />
+        <span>{{ t(`settings.textColorings.${coloring}`) }}</span>
+      </label>
+    </fieldset>
     <label class="choice">
       <input v-model="store.settings.lineStripes" type="checkbox" />
       <span>{{ t('settings.lineStripes') }}</span>
@@ -255,6 +268,10 @@ function save(): void {
         max="0.5"
         step="0.05"
       />
+    </label>
+    <label class="choice">
+      <input v-model="store.settings.darkPage" type="checkbox" />
+      <span>{{ t('settings.darkPage') }}</span>
     </label>
     <label class="choice">
       <input v-model="store.settings.grayscale" type="checkbox" />

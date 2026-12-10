@@ -186,7 +186,15 @@
     "brightness": "Luminosité",
     "contrast": "Contraste",
     "grayscale": "Niveaux de gris",
-    "speechRate": "Vitesse de lecture à voix haute"
+    "speechRate": "Vitesse de lecture à voix haute",
+    "textColoring": "Couleurs pour aider à lire",
+    "textColorings": {
+      "none": "Aucune",
+      "words": "Un mot sur deux",
+      "letters": "b d p q",
+      "syllables": "Syllabes"
+    },
+    "darkPage": "Page sombre (texte clair sur fond foncé)"
   },
   "history": {
     "title": "Vos documents",
