@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fitParagraph, wrapText, type Measure, harmonizeSizes } from '@/render/textFit'
+import { fitParagraph, wrapText, type Measure, harmonizeSizes, spacingBase } from '@/render/textFit'
 
 /** Every character is 0.5 em wide. */
 const measure: Measure = (text, fontSize) => text.length * fontSize * 0.5
@@ -68,5 +68,21 @@ describe('harmonizeSizes', () => {
     expect(sizes[3]).toBe(sizes[4])
     expect(sizes[0]).not.toBe(sizes[3])
     expect(sizes[5]).toBe(14)
+  })
+})
+
+describe('spacingBase', () => {
+  it('measures spacing against the text itself for body text and small headings', () => {
+    expect(spacingBase(20, 30, 30)).toBe(20)
+    expect(spacingBase(28, 45, 30)).toBe(28)
+  })
+
+  it('stops growing past 1.5 times the body text', () => {
+    // A heading three times the body size gets the spacing of text 1.5 times the body size.
+    expect(spacingBase(60, 90, 30)).toBeCloseTo(30)
+  })
+
+  it('keeps the size when the body size is unknown', () => {
+    expect(spacingBase(60, 90, 0)).toBe(60)
   })
 })

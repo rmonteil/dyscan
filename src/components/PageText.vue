@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import AppIcon from '@/components/AppIcon.vue'
 import { isRewritten, paragraphText, type PageLayout } from '@/ocr/layout'
 import {
   colorSegments,
@@ -15,7 +17,17 @@ const props = defineProps<{
   coloring?: TextColoring
   /** The page background is dark: decoding colours are lighter. */
   dark?: boolean
+  /** Offer a button to hear each paragraph on its own. */
+  listenable?: boolean
 }>()
+const emit = defineEmits<{ listen: [element: Element] }>()
+const { t } = useI18n()
+
+function listen(event: MouseEvent): void {
+  const block = (event.currentTarget as HTMLElement).closest('.block')
+  const text = block?.querySelector('p, h2')
+  if (text) emit('listen', text)
+}
 
 const tones = computed(() => (props.dark ? TONES_ON_DARK : TONES_ON_LIGHT))
 const toneStyle = (segment: Segment) =>
@@ -43,8 +55,8 @@ const blocks = computed(() => {
 </script>
 
 <template>
-  <div class="page-text" :class="{ stripes }">
-    <template v-for="block in blocks" :key="block.key">
+  <div class="page-text" :class="{ stripes, listenable }">
+    <div v-for="block in blocks" :key="block.key" class="block">
       <component :is="block.isHeading ? 'h2' : 'p'"
         ><span
           v-for="(segment, index) in block.segments"
@@ -53,11 +65,57 @@ const blocks = computed(() => {
           >{{ segment.text }}</span
         ></component
       >
-    </template>
+      <button
+        v-if="listenable"
+        type="button"
+        class="listen no-print"
+        :aria-label="t('document.listenParagraph', { text: block.text.slice(0, 40) })"
+        @click="listen"
+      >
+        <AppIcon name="speaker" />
+      </button>
+    </div>
   </div>
 </template>
 
 <style scoped>
+/* The listen button sits in the margin beside its paragraph, out of the flow of the text. */
+.block {
+  position: relative;
+}
+
+.listen {
+  position: absolute;
+  inset-inline-end: -1rem;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 1rem;
+  opacity: 0.55;
+  cursor: pointer;
+}
+
+.listen:hover,
+.listen:focus-visible {
+  opacity: 1;
+  background: rgb(127 127 127 / 18%);
+}
+
+.listen :deep(svg) {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+
+.listenable .block {
+  padding-inline-end: 2rem;
+}
 .page-text h2 {
   font-size: 1.3em;
   line-height: 1.4;
