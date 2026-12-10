@@ -4,10 +4,34 @@
   },
   "home": {
     "tagline": "Turn any document into a dyslexia-friendly version.",
-    "comingSoon": "Dyscan is under construction. Soon you will be able to take a photo or import documents and read them in a font designed for dyslexic readers."
+    "intro": "Take photos or import images and PDFs. Dyscan will rewrite their text in a font designed for dyslexic readers.",
+    "privacy": "Your documents stay on your device. No account needed."
   },
   "notFound": {
     "title": "Page not found",
     "backHome": "Back to home"
+  },
+  "addPages": {
+    "takePhoto": "Take a photo",
+    "anotherPhoto": "Add a photo",
+    "importFiles": "Import files"
+  },
+  "batch": {
+    "title": "Your pages",
+    "importing": "Importing…",
+    "pageCount": "No pages yet | 1 page | {n} pages",
+    "pageAlt": "Page {number} ({name})",
+    "moveBefore": "Move page {number} earlier",
+    "moveAfter": "Move page {number} later",
+    "rotate": "Rotate page {number}",
+    "remove": "Remove page {number}",
+    "convert": "Convert",
+    "convertSoon": "Text conversion arrives in the next update.",
+    "clear": "Start over",
+    "dismiss": "OK",
+    "errors": {
+      "unsupported": "{name} is not an image or a PDF.",
+      "unreadable": "{name} could not be read."
+    }
   }
 }

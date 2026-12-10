@@ -1,0 +1,95 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+
+vi.mock('@/lib/pdf', () => ({ renderPdfPages: vi.fn() }))
+
+import { setBatchProcessors, useBatchStore, type BatchProcessors } from '@/stores/batch'
+
+function encoded(label: string, width = 100, height = 200) {
+  return { blob: new Blob([label], { type: 'image/webp' }), width, height }
+}
+
+let revoked: string[]
+let urlCounter: number
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  revoked = []
+  urlCounter = 0
+  const processors: BatchProcessors = {
+    normalizeImage: vi.fn((_source: Blob, turn = 0) =>
+      Promise.resolve(turn === 90 ? encoded('rotated', 200, 100) : encoded('image')),
+    ),
+    renderPdfPages: vi.fn(async (_file, onPage) => {
+      await onPage(encoded('pdf-1'), 1, 2)
+      await onPage(encoded('pdf-2'), 2, 2)
+      return 2
+    }),
+    createObjectUrl: () => `blob:${String(++urlCounter)}`,
+    revokeObjectUrl: (url) => revoked.push(url),
+  }
+  setBatchProcessors(processors)
+})
+
+const jpeg = (name: string) => new File(['x'], name, { type: 'image/jpeg' })
+const pdf = (name: string) => new File(['%PDF'], name, { type: 'application/pdf' })
+
+describe('batch store', () => {
+  it('adds images and every page of a PDF, in order', async () => {
+    const store = useBatchStore()
+    await store.addFiles([jpeg('a.jpg'), pdf('b.pdf'), jpeg('c.jpg')])
+    expect(store.pages.map((page) => page.origin.fileName)).toEqual([
+      'a.jpg',
+      'b.pdf',
+      'b.pdf',
+      'c.jpg',
+    ])
+    expect(store.sources.size).toBe(1)
+    expect(store.isImporting).toBe(false)
+  })
+
+  it('reports unsupported files and keeps going', async () => {
+    const store = useBatchStore()
+    await store.addFiles([new File(['x'], 'notes.txt', { type: 'text/plain' }), jpeg('a.jpg')])
+    expect(store.errors).toEqual([{ fileName: 'notes.txt', reason: 'unsupported' }])
+    expect(store.pages).toHaveLength(1)
+  })
+
+  it('reports files that cannot be decoded', async () => {
+    const store = useBatchStore()
+    setBatchProcessors({
+      normalizeImage: () => Promise.reject(new Error('corrupt')),
+      renderPdfPages: vi.fn(),
+      createObjectUrl: () => 'blob:x',
+      revokeObjectUrl: () => undefined,
+    })
+    await store.addFiles([jpeg('broken.jpg')])
+    expect(store.errors).toEqual([{ fileName: 'broken.jpg', reason: 'unreadable' }])
+  })
+
+  it('moves, rotates and removes pages', async () => {
+    const store = useBatchStore()
+    await store.addFiles([jpeg('a.jpg'), jpeg('b.jpg')])
+    const [first, second] = store.pages.map((page) => page.id)
+    if (!first || !second) throw new Error('pages missing')
+
+    store.movePage(first, 1)
+    expect(store.pages.map((page) => page.id)).toEqual([second, first])
+
+    await store.rotatePage(first)
+    const rotated = store.pages.find((page) => page.id === first)
+    expect(rotated).toMatchObject({ width: 200, height: 100 })
+    expect(revoked).toContain('blob:1')
+
+    store.removePage(second)
+    expect(store.pages.map((page) => page.id)).toEqual([first])
+  })
+
+  it('forgets a PDF once all its pages are removed', async () => {
+    const store = useBatchStore()
+    await store.addFiles([pdf('b.pdf')])
+    for (const page of [...store.pages]) store.removePage(page.id)
+    expect(store.sources.size).toBe(0)
+    expect(store.isEmpty).toBe(true)
+  })
+})

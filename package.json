@@ -23,6 +23,8 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "pdfjs-dist": "^6.5.438",
+    "pinia": "^4.1.0",
     "vue": "^3.5.47",
     "vue-i18n": "^11.4.27",
     "vue-router": "^5.6.1"
