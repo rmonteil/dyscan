@@ -7,6 +7,12 @@ export const router = createRouter({
     { path: '/', name: 'home', component: HomeView },
     { path: '/batch', name: 'batch', component: () => import('@/views/BatchView.vue') },
     {
+      path: '/documents/:id',
+      name: 'document',
+      component: () => import('@/views/DocumentView.vue'),
+      props: true,
+    },
+    {
       path: '/:pathMatch(.*)*',
       name: 'not-found',
       component: () => import('@/views/NotFoundView.vue'),

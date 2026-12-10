@@ -26,12 +26,21 @@
     "rotate": "Faire pivoter la page {number}",
     "remove": "Retirer la page {number}",
     "convert": "Convertir",
-    "convertSoon": "La conversion du texte arrive dans la prochaine mise à jour.",
     "clear": "Tout recommencer",
     "dismiss": "OK",
     "errors": {
       "unsupported": "{name} n'est ni une image ni un PDF.",
       "unreadable": "Impossible de lire {name}."
     }
+  },
+  "document": {
+    "untitled": "Document sans titre",
+    "reading": "Lecture du texte… {done} pages sur {total} terminées",
+    "progress": "Avancement de la reconnaissance du texte",
+    "pageLabel": "Page {number}",
+    "pagePending": "En attente de lecture…",
+    "pageError": "Impossible de lire cette page.",
+    "noText": "Aucun texte trouvé sur cette page.",
+    "notFound": "Ce document n'est plus disponible"
   }
 }

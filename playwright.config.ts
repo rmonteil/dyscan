@@ -17,7 +17,8 @@ export default defineConfig({
     { name: 'desktop-chrome', use: { ...devices['Desktop Chrome'] } },
   ],
   webServer: {
-    command: 'npm run build-only && npm run preview -- --port 4173 --strictPort',
+    command:
+      'VITE_OCR_ASSETS=local npm run build-only && npm run preview -- --port 4173 --strictPort',
     port: 4173,
     reuseExistingServer: !isCI,
   },

@@ -26,12 +26,21 @@
     "rotate": "Rotate page {number}",
     "remove": "Remove page {number}",
     "convert": "Convert",
-    "convertSoon": "Text conversion arrives in the next update.",
     "clear": "Start over",
     "dismiss": "OK",
     "errors": {
       "unsupported": "{name} is not an image or a PDF.",
       "unreadable": "{name} could not be read."
     }
+  },
+  "document": {
+    "untitled": "Untitled document",
+    "reading": "Reading the text… {done} of {total} pages done",
+    "progress": "Text recognition progress",
+    "pageLabel": "Page {number}",
+    "pagePending": "Waiting to be read…",
+    "pageError": "This page could not be read.",
+    "noText": "No text found on this page.",
+    "notFound": "This document is no longer available"
   }
 }

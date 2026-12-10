@@ -48,6 +48,28 @@ describe('batch store', () => {
     expect(store.isImporting).toBe(false)
   })
 
+  it('keeps the order of files added while an import is still running', async () => {
+    const store = useBatchStore()
+    let release: () => void = () => undefined
+    const slow = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    setBatchProcessors({
+      normalizeImage: vi.fn(async (source: Blob) => {
+        if ((source as File).name === 'slow.jpg') await slow
+        return encoded('image')
+      }),
+      renderPdfPages: vi.fn(),
+      createObjectUrl: () => 'blob:x',
+      revokeObjectUrl: () => undefined,
+    })
+    const first = store.addFiles([jpeg('slow.jpg')])
+    const second = store.addFiles([jpeg('fast.jpg')])
+    release()
+    await Promise.all([first, second])
+    expect(store.pages.map((page) => page.origin.fileName)).toEqual(['slow.jpg', 'fast.jpg'])
+  })
+
   it('reports unsupported files and keeps going', async () => {
     const store = useBatchStore()
     await store.addFiles([new File(['x'], 'notes.txt', { type: 'text/plain' }), jpeg('a.jpg')])

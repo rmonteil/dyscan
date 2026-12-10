@@ -1,0 +1,96 @@
+/** Axis-aligned box in page image pixels. */
+export interface Box {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+}
+
+export interface OcrWord {
+  text: string
+  box: Box
+  /** 0 to 100. */
+  confidence: number
+}
+
+export interface OcrLine {
+  text: string
+  box: Box
+  /** Height of the text line (ascender to descender), in pixels. */
+  lineHeight: number
+  /** 0 to 100. */
+  confidence: number
+  words: OcrWord[]
+}
+
+/** Lines that read as one paragraph: they are reflowed together when the text is redrawn. */
+export interface OcrParagraph {
+  box: Box
+  lines: OcrLine[]
+}
+
+export type LayoutSource = 'tesseract' | 'pdf-text'
+
+/** Text found on one page, with its position on the page image. */
+export interface PageLayout {
+  source: LayoutSource
+  width: number
+  height: number
+  paragraphs: OcrParagraph[]
+}
+
+export function boxWidth(box: Box): number {
+  return box.x1 - box.x0
+}
+
+export function boxHeight(box: Box): number {
+  return box.y1 - box.y0
+}
+
+export function unionBox(boxes: readonly Box[]): Box {
+  const [first, ...rest] = boxes
+  if (!first) return { x0: 0, y0: 0, x1: 0, y1: 0 }
+  return rest.reduce(
+    (acc, box) => ({
+      x0: Math.min(acc.x0, box.x0),
+      y0: Math.min(acc.y0, box.y0),
+      x1: Math.max(acc.x1, box.x1),
+      y1: Math.max(acc.y1, box.y1),
+    }),
+    { ...first },
+  )
+}
+
+/** Plain text of a page: lines joined by spaces, paragraphs by blank lines. */
+export function layoutText(layout: PageLayout): string {
+  return layout.paragraphs
+    .map((paragraph) => paragraph.lines.map((line) => line.text).join(' '))
+    .join('\n\n')
+}
+
+/**
+ * Groups lines into paragraphs. A line continues a paragraph when it sits just
+ * below that paragraph's last line, overlaps it horizontally and has a similar
+ * size; otherwise it starts a new one. Lines may be interleaved across columns.
+ */
+export function groupLinesIntoParagraphs(lines: readonly OcrLine[]): OcrParagraph[] {
+  const groups: OcrLine[][] = []
+  for (const line of lines) {
+    const group = groups.find((candidate) => {
+      const last = candidate.at(-1)
+      return last !== undefined && continuesParagraph(last, line)
+    })
+    if (group) group.push(line)
+    else groups.push([line])
+  }
+  return groups.map((group) => ({ box: unionBox(group.map((line) => line.box)), lines: group }))
+}
+
+function continuesParagraph(previous: OcrLine, line: OcrLine): boolean {
+  const size = Math.max(previous.lineHeight, line.lineHeight)
+  const sizeRatio = size / Math.max(1, Math.min(previous.lineHeight, line.lineHeight))
+  if (sizeRatio > 1.3) return false
+  const gap = line.box.y0 - previous.box.y1
+  if (gap < -size * 0.5 || gap > size * 1.2) return false
+  return line.box.x0 < previous.box.x1 && line.box.x1 > previous.box.x0
+}

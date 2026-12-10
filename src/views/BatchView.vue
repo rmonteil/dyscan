@@ -1,12 +1,29 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import AddPagesButtons from '@/components/AddPagesButtons.vue'
 import { useBatchStore } from '@/stores/batch'
+import { useDocumentsStore } from '@/stores/documents'
 
 const { t } = useI18n()
+const router = useRouter()
 const batch = useBatchStore()
+const documents = useDocumentsStore()
 const isDragging = ref(false)
+
+onMounted(() => {
+  // Download the OCR model while the user arranges the pages.
+  void import('@/ocr/tesseract').then(({ warmUpOcr }) => {
+    warmUpOcr()
+  })
+})
+
+async function convert(): Promise<void> {
+  const id = documents.createFromBatch(batch.pages, batch.sources)
+  batch.clear()
+  await router.push({ name: 'document', params: { id } })
+}
 
 function onDrop(event: DragEvent): void {
   isDragging.value = false
@@ -89,10 +106,14 @@ function onDrop(event: DragEvent): void {
     <AddPagesButtons compact @files="batch.addFiles" />
 
     <div class="footer">
-      <button type="button" class="button primary" disabled>
+      <button
+        type="button"
+        class="button primary"
+        :disabled="batch.isEmpty || batch.isImporting"
+        @click="convert"
+      >
         {{ t('batch.convert') }}
       </button>
-      <p class="hint">{{ t('batch.convertSoon') }}</p>
       <button v-if="!batch.isEmpty" type="button" class="button link" @click="batch.clear()">
         {{ t('batch.clear') }}
       </button>

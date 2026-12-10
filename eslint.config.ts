@@ -10,6 +10,7 @@ export default defineConfigWithVueTs(
   {
     name: 'app/files-to-ignore',
     ignores: [
+      'public/tesseract/**',
       '**/dist/**',
       '**/dev-dist/**',
       '**/coverage/**',
