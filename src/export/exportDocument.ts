@@ -2,6 +2,7 @@ import { renderPage } from '@/render/renderPage'
 import type { ReadingSettings } from '@/render/settings'
 import type { DyscanDocument } from '@/stores/documents'
 import { buildImagePdf, fileNameFor, type PdfImagePage } from './pdf'
+import { textLines } from './textLayer'
 
 /** Renders every page in the reading font and puts them in a PDF file. */
 export async function exportDocumentPdf(
@@ -24,6 +25,7 @@ export async function exportDocumentPdf(
       jpeg: new Uint8Array(await image.arrayBuffer()),
       width: layout.width,
       height: layout.height,
+      lines: textLines(layout),
     })
     onProgress(pages.length, document.pages.length)
   }

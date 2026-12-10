@@ -25,6 +25,8 @@ test('downloads the rewritten pages as a PDF', async ({ page }) => {
   expect(text.startsWith('%PDF-1.4')).toBe(true)
   expect(text).toContain('/Count 2')
   expect(text.match(/\/Filter \/DCTDecode/g)).toHaveLength(2)
+  // The text is in the PDF too, invisible, so it can be selected and read aloud.
+  expect(text).toContain('(The Water Cycle) Tj')
   // The pages are real images, not empty placeholders.
   expect(bytes.length).toBeGreaterThan(20_000)
 })

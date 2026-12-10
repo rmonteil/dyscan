@@ -8,7 +8,15 @@ const fakeJpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9])
 describe('buildImagePdf', () => {
   const bytes = buildImagePdf(
     [
-      { jpeg: fakeJpeg, width: 1000, height: 1414 },
+      {
+        jpeg: fakeJpeg,
+        width: 1000,
+        height: 1414,
+        lines: [
+          { text: 'Le cycle de l’eau', box: { x0: 100, y0: 100, x1: 600, y1: 160 } },
+          { text: 'Œuvre (brouillon) à 50 €', box: { x0: 100, y0: 200, x1: 900, y1: 240 } },
+        ],
+      },
       { jpeg: fakeJpeg, width: 2000, height: 1000 },
     ],
     'Le cycle de l’eau',
@@ -17,7 +25,7 @@ describe('buildImagePdf', () => {
 
   it('points every cross-reference entry at its object', () => {
     const entries = [...text.matchAll(/^(\d{10}) 00000 n $/gm)].map((match) => Number(match[1]))
-    expect(entries).toHaveLength(9)
+    expect(entries).toHaveLength(10)
     entries.forEach((offset, index) => {
       expect(text.slice(offset).startsWith(`${String(index + 1)} 0 obj`)).toBe(true)
     })
@@ -36,6 +44,16 @@ describe('buildImagePdf', () => {
     expect(second.view[3]).toBeCloseTo(PAGE_WIDTH / 2)
     const { info } = (await pdf.getMetadata()) as { info: { Title?: string } }
     expect(info.Title).toBe('Le cycle de l’eau')
+    const content = await first.getTextContent()
+    const items = content.items.filter((item) => 'str' in item && item.str.trim() !== '')
+    expect(items.map((item) => ('str' in item ? item.str : ''))).toEqual([
+      'Le cycle de l’eau',
+      'Œuvre (brouillon) à 50 €',
+    ])
+    // The first line starts where its box starts on the image.
+    const [firstItem] = items
+    const x = firstItem && 'transform' in firstItem ? (firstItem.transform as number[])[4] : 0
+    expect(x).toBeCloseTo(100 * (PAGE_WIDTH / 1000))
     await task.destroy()
   })
 })

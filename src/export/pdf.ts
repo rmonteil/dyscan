@@ -1,8 +1,12 @@
-/** One page of a PDF: a JPEG image that fills the page. */
+import { invisibleTextOperators, type TextLine } from './textLayer'
+
+/** One page of a PDF: a JPEG image that fills the page, with its text underneath. */
 export interface PdfImagePage {
   jpeg: Uint8Array
   width: number
   height: number
+  /** Text drawn invisibly over the image, in image pixels. */
+  lines?: readonly TextLine[]
 }
 
 /** Width of every page, in points: the width of an A4 sheet. */
@@ -49,25 +53,27 @@ export function buildImagePdf(
     push('endobj\n')
   }
 
-  // Objects: 1 catalog, 2 page tree, 3 info, then 3 per page (page, content, image).
-  const pageId = (index: number) => 4 + index * 3
+  // Objects: 1 catalog, 2 page tree, 3 info, 4 font, then 3 per page (page, content, image).
+  const pageId = (index: number) => 5 + index * 3
   push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n')
   object(1, '<< /Type /Catalog /Pages 2 0 R >>')
   const kids = pages.map((_, index) => `${String(pageId(index))} 0 R`).join(' ')
   object(2, `<< /Type /Pages /Kids [${kids}] /Count ${String(pages.length)} >>`)
   object(3, `<< /Title ${pdfString(title)} /Producer (Dyscan) >>`)
+  object(4, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>')
 
   pages.forEach((page, index) => {
     const id = pageId(index)
     const pageWidth = PAGE_WIDTH
     const pageHeight = (PAGE_WIDTH * page.height) / page.width
-    const content = encoder.encode(
-      `q ${format(pageWidth)} 0 0 ${format(pageHeight)} 0 0 cm /Im0 Do Q`,
-    )
+    const content = new Uint8Array([
+      ...encoder.encode(`q ${format(pageWidth)} 0 0 ${format(pageHeight)} 0 0 cm /Im0 Do Q`),
+      ...invisibleTextOperators(page.lines ?? [], pageWidth / page.width, pageHeight),
+    ])
     object(
       id,
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${format(pageWidth)} ${format(pageHeight)}] ` +
-        `/Resources << /XObject << /Im0 ${String(id + 2)} 0 R >> >> /Contents ${String(id + 1)} 0 R >>`,
+        `/Resources << /XObject << /Im0 ${String(id + 2)} 0 R >> /Font << /F1 4 0 R >> >> /Contents ${String(id + 1)} 0 R >>`,
     )
     object(id + 1, `<< /Length ${String(content.length)} >>`, content)
     object(
@@ -78,7 +84,7 @@ export function buildImagePdf(
     )
   })
 
-  const count = 4 + pages.length * 3
+  const count = 5 + pages.length * 3
   const xref = length
   push(`xref\n0 ${String(count)}\n0000000000 65535 f \n`)
   for (let id = 1; id < count; id++) {
