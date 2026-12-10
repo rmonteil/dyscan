@@ -122,7 +122,6 @@
     "reset": "Reset settings",
     "keepTextSize": "Keep the text size (the page grows if needed)",
     "presets": {
-      "title": "Presets",
       "builtIn": {
         "comfort": {
           "name": "Comfort",
@@ -152,7 +151,8 @@
         "size": "larger text (18 points) is easier to read for people with dyslexia.",
         "fonts": "plain sans-serif fonts work as well as fonts made for dyslexia.",
         "colors": "warm backgrounds such as peach can make reading easier."
-      }
+      },
+      "hint": "Pick a starting point, then fine-tune in the other tabs."
     },
     "paperColor": "Background colour behind the text",
     "paperColors": {
@@ -197,14 +197,14 @@
     },
     "darkPage": "Dark page (light text on a dark background)",
     "sections": {
-      "text": "Text and spacing",
+      "presets": "Presets",
+      "text": "Text",
       "colors": "Colours",
-      "aids": "Reading aids",
-      "wholePage": "Whole page",
-      "readingAndVoice": "Reading view and voice"
+      "aids": "Aids",
+      "page": "Page",
+      "reading": "Reading & voice"
     },
-    "preview": "Preview",
-    "previewText": "The dolphin jumps beside the boat: what a bright, bold day!"
+    "close": "Close the settings"
   },
   "history": {
     "title": "Your documents",
