@@ -119,17 +119,36 @@ async function loadFont(family: string): Promise<void> {
   ])
 }
 
-/** JPEG is used for PDF export, which can embed it as is. */
-export type RenderFormat = 'image/webp' | 'image/jpeg'
+export interface RenderOptions {
+  /**
+   * Width of the image made, in pixels, when the page is wider: enough for the screen,
+   * and much quicker to encode than the full page.
+   */
+  maxWidth?: number
+}
 
-function canvasToBlob(canvas: HTMLCanvasElement, type: RenderFormat): Promise<Blob> {
+/** A copy of the canvas no wider than `maxWidth`, or the canvas itself when it fits. */
+function scaledDown(canvas: HTMLCanvasElement, maxWidth = Infinity): HTMLCanvasElement {
+  if (canvas.width <= maxWidth) return canvas
+  const scaled = document.createElement('canvas')
+  scaled.width = Math.round(maxWidth)
+  scaled.height = Math.round((canvas.height * maxWidth) / canvas.width)
+  const context = scaled.getContext('2d')
+  if (!context) return canvas
+  context.imageSmoothingQuality = 'high'
+  context.drawImage(canvas, 0, 0, scaled.width, scaled.height)
+  return scaled
+}
+
+/** JPEG: it encodes several times faster than WebP, and the PDF export embeds it as is. */
+function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => {
         if (blob) resolve(blob)
         else reject(new Error('Could not encode the page'))
       },
-      type,
+      'image/jpeg',
       0.9,
     )
   })
@@ -169,7 +188,7 @@ export async function renderPage(
   image: Blob,
   layout: PageLayout,
   settings: ReadingSettings,
-  format: RenderFormat = 'image/webp',
+  options: RenderOptions = {},
 ): Promise<RenderedPage> {
   const family = FONT_FAMILIES[settings.font]
   await loadFont(family)
@@ -294,14 +313,18 @@ export async function renderPage(
   // 2. Copy the original image, opening the added space: each band repeats the row just
   //    above it, so margins and paper texture carry on.
   const added = insertions.reduce((total, insertion) => total + insertion.height, 0)
-  const canvas = document.createElement('canvas')
-  canvas.width = layout.width
-  canvas.height = layout.height + added
-  const context = canvas.getContext('2d', { willReadFrequently: true })
+  // Without added space the page is drawn on the original copy: no full-page copy needed.
+  const canvas = added > 0 ? document.createElement('canvas') : source
+  if (added > 0) {
+    // Setting a canvas size clears it, so only on the new one.
+    canvas.width = layout.width
+    canvas.height = layout.height + added
+  }
+  const context = added > 0 ? canvas.getContext('2d', { willReadFrequently: true }) : sourceContext
   if (!context) throw new Error('Canvas 2D is not available')
   let from = 0
   let offset = 0
-  for (const insertion of [...insertions, { y: layout.height, height: 0 }]) {
+  for (const insertion of added > 0 ? [...insertions, { y: layout.height, height: 0 }] : []) {
     const rows = insertion.y - from
     if (rows > 0) {
       context.drawImage(source, 0, from, layout.width, rows, 0, from + offset, layout.width, rows)
@@ -423,7 +446,7 @@ export async function renderPage(
   }
 
   return {
-    image: await canvasToBlob(canvas, format),
+    image: await canvasToBlob(scaledDown(canvas, options.maxWidth)),
     overflowing,
     width: canvas.width,
     height: canvas.height,

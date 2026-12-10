@@ -28,6 +28,30 @@ export function percentile(values: ArrayLike<number>, share: number): number {
   return sorted[index] ?? 0
 }
 
+/** Counts of byte values (0 to 255), to read percentiles in linear time instead of sorting. */
+export class Histogram {
+  readonly counts = new Uint32Array(256)
+  total = 0
+
+  add(value: number): void {
+    const bin = Math.min(255, Math.max(0, Math.round(value)))
+    this.counts[bin] = (this.counts[bin] ?? 0) + 1
+    this.total++
+  }
+
+  /** Value below which `share` of the values fall (0 to 1), as {@link percentile} gives it. */
+  percentile(share: number): number {
+    if (this.total === 0) return 0
+    const rank = Math.min(this.total - 1, Math.max(0, Math.round(share * (this.total - 1))))
+    let seen = 0
+    for (let value = 0; value < 256; value++) {
+      seen += this.counts[value] ?? 0
+      if (seen > rank) return value
+    }
+    return 255
+  }
+}
+
 /**
  * Marks the ink of the text inside `rects` (coordinates in the region): pixels
  * clearly darker than the local paper, measured separately in each rectangle so
@@ -43,13 +67,19 @@ export function inkMask(pixels: Pixels, rects: readonly Rect[]): Uint8Array {
     const y1 = Math.min(pixels.height, Math.ceil(rect.y + rect.height))
     if (x1 <= x0 || y1 <= y0) continue
 
-    const values: number[] = []
+    const values = new Float32Array((x1 - x0) * (y1 - y0))
+    const histogram = new Histogram()
+    let filled = 0
     for (let y = y0; y < y1; y++) {
-      for (let x = x0; x < x1; x++) values.push(luminance(pixels.data, (y * pixels.width + x) * 4))
+      for (let x = x0; x < x1; x++) {
+        const value = luminance(pixels.data, (y * pixels.width + x) * 4)
+        values[filled++] = value
+        histogram.add(value)
+      }
     }
-    const median = percentile(values, 0.5)
-    const dark = percentile(values, 0.05)
-    const light = percentile(values, 0.95)
+    const median = histogram.percentile(0.5)
+    const dark = histogram.percentile(0.05)
+    const light = histogram.percentile(0.95)
     // Most of a text line is background: the ink is on the side away from the median.
     const darkText = median - dark >= light - median
     const contrast = darkText ? median - dark : light - median
@@ -107,43 +137,51 @@ export function dilate(
 /** Colour of the text: the median of the darkest (or, for light text, lightest) third of its ink. */
 export function inkColor(pixels: Pixels, ink: Uint8Array, paper: Rgb): Rgb | null {
   const paperLight = 0.299 * paper[0] + 0.587 * paper[1] + 0.114 * paper[2]
-  const samples: { light: number; offset: number }[] = []
+  const lightness = new Histogram()
+  let sum = 0
   for (let i = 0; i < ink.length; i++) {
-    if (ink[i]) samples.push({ light: luminance(pixels.data, i * 4), offset: i * 4 })
+    if (!ink[i]) continue
+    const light = luminance(pixels.data, i * 4)
+    lightness.add(light)
+    sum += light
   }
-  if (samples.length === 0) return null
-  const darkText = samples.reduce((total, s) => total + s.light, 0) / samples.length < paperLight
-  samples.sort((a, b) => (darkText ? a.light - b.light : b.light - a.light))
-  const core = samples.slice(0, Math.max(1, Math.ceil(samples.length / 3)))
-  const channel = (c: number) =>
-    percentile(
-      core.map((s) => pixels.data[s.offset + c] ?? 0),
-      0.5,
-    )
-  return [channel(0), channel(1), channel(2)]
+  if (lightness.total === 0) return null
+  const darkText = sum / lightness.total < paperLight
+  // The darkest (or lightest) third of the ink: its pixels up to a lightness cut.
+  const cut = lightness.percentile(darkText ? 1 / 3 : 2 / 3)
+  const channels = [new Histogram(), new Histogram(), new Histogram()] as const
+  for (let i = 0; i < ink.length; i++) {
+    if (!ink[i]) continue
+    const light = Math.round(luminance(pixels.data, i * 4))
+    if (darkText ? light > cut : light < cut) continue
+    channels[0].add(pixels.data[i * 4] ?? 0)
+    channels[1].add(pixels.data[i * 4 + 1] ?? 0)
+    channels[2].add(pixels.data[i * 4 + 2] ?? 0)
+  }
+  return [channels[0].percentile(0.5), channels[1].percentile(0.5), channels[2].percentile(0.5)]
 }
 
 /** True when a region is plain paper: no text, picture or edge in it. */
 export function isBlank(pixels: Pixels): boolean {
-  const values: number[] = []
+  const values = new Histogram()
   // Sampling every other pixel is enough and twice as fast.
   for (let i = 0; i < pixels.width * pixels.height; i += 2)
-    values.push(luminance(pixels.data, i * 4))
-  if (values.length === 0) return true
-  return percentile(values, 0.98) - percentile(values, 0.02) < 40
+    values.add(luminance(pixels.data, i * 4))
+  if (values.total === 0) return true
+  return values.percentile(0.98) - values.percentile(0.02) < 40
 }
 
 /** Median colour of the pixels selected (or not selected) by the mask. */
 export function medianColor(pixels: Pixels, mask: Uint8Array, selected: boolean): Rgb | null {
-  const channels: [number[], number[], number[]] = [[], [], []]
+  const channels = [new Histogram(), new Histogram(), new Histogram()] as const
   for (let i = 0; i < mask.length; i++) {
     if (Boolean(mask[i]) !== selected) continue
-    channels[0].push(pixels.data[i * 4] ?? 0)
-    channels[1].push(pixels.data[i * 4 + 1] ?? 0)
-    channels[2].push(pixels.data[i * 4 + 2] ?? 0)
+    channels[0].add(pixels.data[i * 4] ?? 0)
+    channels[1].add(pixels.data[i * 4 + 1] ?? 0)
+    channels[2].add(pixels.data[i * 4 + 2] ?? 0)
   }
-  if (channels[0].length === 0) return null
-  return [percentile(channels[0], 0.5), percentile(channels[1], 0.5), percentile(channels[2], 0.5)]
+  if (channels[0].total === 0) return null
+  return [channels[0].percentile(0.5), channels[1].percentile(0.5), channels[2].percentile(0.5)]
 }
 
 /**
