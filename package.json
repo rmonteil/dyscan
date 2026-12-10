@@ -20,17 +20,21 @@
     "format:check": "prettier --check .",
     "test": "vitest",
     "test:unit": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "postinstall": "node scripts/copy-ocr-assets.mjs"
   },
   "dependencies": {
     "pdfjs-dist": "^6.5.438",
     "pinia": "^4.1.0",
+    "tesseract.js": "^7.0.0",
     "vue": "^3.5.47",
     "vue-i18n": "^11.4.27",
     "vue-router": "^5.6.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/fra": "^1.0.0",
     "@types/node": "^26.6.11",
     "@vitejs/plugin-vue": "^6.1.1",
     "@vue/eslint-config-prettier": "^10.2.0",

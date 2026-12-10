@@ -94,19 +94,25 @@ export const useBatchStore = defineStore('batch', () => {
     errors.value.push({ fileName: file.name, reason: 'unsupported' })
   }
 
+  /** Imports run one after another, so pages keep the order in which files were added. */
+  let importQueue: Promise<void> = Promise.resolve()
+
   /** Adds files in the order given; a file that fails is reported and skipped. */
-  async function addFiles(files: Iterable<File>): Promise<void> {
+  function addFiles(files: Iterable<File>): Promise<void> {
     const list = [...files]
     pendingFiles.value += list.length
-    for (const file of list) {
-      try {
-        await importFile(file)
-      } catch {
-        errors.value.push({ fileName: file.name, reason: 'unreadable' })
-      } finally {
-        pendingFiles.value -= 1
+    importQueue = importQueue.then(async () => {
+      for (const file of list) {
+        try {
+          await importFile(file)
+        } catch {
+          errors.value.push({ fileName: file.name, reason: 'unreadable' })
+        } finally {
+          pendingFiles.value -= 1
+        }
       }
-    }
+    })
+    return importQueue
   }
 
   function indexOf(id: string): number {
