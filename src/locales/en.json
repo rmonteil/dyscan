@@ -66,7 +66,7 @@
     "settings": "Settings",
     "print": "Print",
     "editHint": "Tap a paragraph to fix a word that was misread.",
-    "renderedAlt": "Page {number} rewritten in the reading font",
+    "renderedAlt": "Page {number} rewritten in the reading font. The full text can also be read in the Reading view.",
     "rendering": "Preparing the page…",
     "renderError": "This page could not be redrawn.",
     "editParagraph": "Edit the paragraph “{text}”",
@@ -87,7 +87,10 @@
     "updating": "Updating the page…",
     "listen": "Listen",
     "stopListening": "Stop",
-    "ruler": "Reading ruler"
+    "ruler": "Reading ruler",
+    "zoom": "Page size",
+    "zoomTo": "Show the page at {percent}%",
+    "zoomShort": "Zoom"
   },
   "editor": {
     "title": "Fix the text",
@@ -107,7 +110,6 @@
     "wordSpacing": "Space between words",
     "lineSpacing": "Space between lines",
     "plainBackground": "Plain background behind the text",
-    "readingView": "Reading view",
     "readingSize": "Text size",
     "theme": "Background",
     "themes": {
@@ -118,7 +120,6 @@
     },
     "reset": "Reset settings",
     "keepTextSize": "Keep the text size (the page grows if needed)",
-    "adjust": "Adjust",
     "presets": {
       "title": "Presets",
       "builtIn": {
@@ -171,7 +172,6 @@
       "brown": "Brown"
     },
     "lineStripes": "Colour every other line (helps not to skip a line)",
-    "wholePage": "Whole page",
     "cleanPaper": "Clean up the photo (removes shadows and yellowed paper)",
     "pageTint": "Coloured overlay",
     "pageTints": {
@@ -194,7 +194,16 @@
       "letters": "b d p q",
       "syllables": "Syllables"
     },
-    "darkPage": "Dark page (light text on a dark background)"
+    "darkPage": "Dark page (light text on a dark background)",
+    "sections": {
+      "text": "Text and spacing",
+      "colors": "Colours",
+      "aids": "Reading aids",
+      "wholePage": "Whole page",
+      "readingAndVoice": "Reading view and voice"
+    },
+    "preview": "Preview",
+    "previewText": "The dolphin jumps beside the boat: what a bright, bold day!"
   },
   "history": {
     "title": "Your documents",
@@ -268,6 +277,8 @@
     "apply": "Straighten"
   },
   "ruler": {
-    "handle": "Move the reading ruler (arrow keys up and down)"
+    "handle": "Move the reading ruler (arrow keys up and down)",
+    "height": "Height of the reading window",
+    "lines": "{n} line | {n} lines"
   }
 }

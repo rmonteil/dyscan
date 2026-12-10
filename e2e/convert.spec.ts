@@ -10,6 +10,11 @@ async function convert(page: Page, files: string[]): Promise<void> {
   await expect(page).toHaveURL(/\/documents\//)
 }
 
+/** Settings are grouped in sections that start folded. */
+async function openSection(page: Page, name: string): Promise<void> {
+  await page.locator('summary', { hasText: name }).click()
+}
+
 test('rewrites every page on its image, then shows the text in the reading view', async ({
   page,
 }) => {
@@ -52,11 +57,13 @@ test('remembers reading settings', async ({ page }) => {
   test.setTimeout(90_000)
   await convert(page, ['page-en.png'])
   await page.getByRole('button', { name: 'Settings' }).click()
+  await openSection(page, 'Text and spacing')
   await page.getByRole('radio', { name: 'Lexend' }).check()
   await page.reload()
   await page.goto('/')
   await convert(page, ['page-en.png'])
   await page.getByRole('button', { name: 'Settings' }).click()
+  await openSection(page, 'Text and spacing')
   await expect(page.getByRole('radio', { name: 'Lexend' })).toBeChecked()
 })
 
@@ -115,6 +122,7 @@ test('applies a preset, keeps the text size by growing the page, and saves a per
   const original = 1131 / 800
 
   await page.getByRole('button', { name: 'Settings' }).click()
+  await openSection(page, 'Text and spacing')
   await expect(page.getByRole('button', { name: /^Comfort/ })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -136,10 +144,49 @@ test('applies a preset, keeps the text size by growing the page, and saves a per
   await page.getByRole('button', { name: /^Comfort/ }).click()
   await page.reload()
   await page.getByRole('button', { name: 'Settings' }).click()
+  await openSection(page, 'Text and spacing')
   const homework = page.getByRole('button', { name: /^Homework/ })
   await expect(homework).toHaveAttribute('aria-pressed', 'false')
   await homework.click()
   await expect(page.getByRole('radio', { name: 'Atkinson Hyperlegible' })).toBeChecked()
   await page.getByRole('button', { name: 'Delete the preset Homework' }).click()
   await expect(homework).toHaveCount(0)
+})
+
+test('enlarges the page, remembers the size, and sets the height of the reading ruler', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await convert(page, ['page-en.png'])
+  const rendered = page.getByTestId('rendered-page')
+  await expect(rendered).toHaveCount(1, { timeout: 60_000 })
+  const width = async () => (await rendered.boundingBox())?.width ?? 0
+  const normal = await width()
+
+  await page.getByRole('button', { name: 'Show the page at 200%' }).click()
+  await expect(page.getByRole('button', { name: 'Show the page at 200%' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect.poll(width).toBeCloseTo(normal * 2, -1)
+  await page.reload()
+  await expect(rendered).toHaveCount(1, { timeout: 60_000 })
+  await expect.poll(width).toBeCloseTo(normal * 2, -1)
+
+  await page.getByRole('button', { name: 'Reading ruler', exact: true }).click()
+  await page.getByRole('button', { name: '1 line', exact: true }).click()
+  await expect(page.getByRole('button', { name: '1 line', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+})
+
+test('shows the value of each slider and a live preview', async ({ page }) => {
+  test.setTimeout(90_000)
+  await convert(page, ['page-en.png'])
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await openSection(page, 'Text and spacing')
+  await expect(page.getByText('0.12 em')).toBeVisible()
+  await page.getByRole('slider', { name: /Space between lines/ }).fill('2')
+  await expect(page.getByText('× 2.0')).toBeVisible()
 })

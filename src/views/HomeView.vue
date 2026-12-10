@@ -68,6 +68,8 @@ async function onFiles(files: File[]): Promise<void> {
 
 .intro {
   margin: 0 0 1.5rem;
+  /* Body text is left-aligned, never centred or justified (BDA style guide). */
+  text-align: start;
   color: var(--color-text-soft);
   font-size: 1.05rem;
 }
@@ -130,6 +132,5 @@ async function onFiles(files: File[]): Promise<void> {
   margin-top: 1.5rem;
   font-size: 0.9rem;
   color: var(--color-text-soft);
-  text-align: center;
 }
 </style>

@@ -36,7 +36,13 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await audit(page)
 
     await page.getByRole('button', { name: 'Settings' }).click()
+    for (const summary of await page.locator('.settings-panel summary').all()) {
+      await summary.click()
+    }
     await audit(page)
+    await page.getByRole('button', { name: 'Reading ruler', exact: true }).click()
+    await audit(page)
+    await page.getByRole('button', { name: 'Reading ruler', exact: true }).click()
     await page.getByRole('button', { name: 'Reading', exact: true }).click()
     await audit(page)
 

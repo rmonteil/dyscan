@@ -66,7 +66,7 @@
     "settings": "Réglages",
     "print": "Imprimer",
     "editHint": "Touchez un paragraphe pour corriger un mot mal lu.",
-    "renderedAlt": "Page {number} réécrite dans la police de lecture",
+    "renderedAlt": "Page {number} réécrite dans la police de lecture. Le texte complet se lit aussi dans la vue Lecture.",
     "rendering": "Préparation de la page…",
     "renderError": "Impossible de redessiner cette page.",
     "editParagraph": "Modifier le paragraphe « {text} »",
@@ -87,7 +87,10 @@
     "updating": "Mise à jour de la page…",
     "listen": "Écouter",
     "stopListening": "Arrêter",
-    "ruler": "Règle de lecture"
+    "ruler": "Règle de lecture",
+    "zoom": "Taille de la page",
+    "zoomTo": "Afficher la page à {percent} %",
+    "zoomShort": "Zoom"
   },
   "editor": {
     "title": "Corriger le texte",
@@ -107,7 +110,6 @@
     "wordSpacing": "Espace entre les mots",
     "lineSpacing": "Espace entre les lignes",
     "plainBackground": "Fond uni derrière le texte",
-    "readingView": "Vue Lecture",
     "readingSize": "Taille du texte",
     "theme": "Fond",
     "themes": {
@@ -118,7 +120,6 @@
     },
     "reset": "Réinitialiser les réglages",
     "keepTextSize": "Garder la taille du texte (la page s’allonge si besoin)",
-    "adjust": "Ajuster",
     "presets": {
       "title": "Préréglages",
       "builtIn": {
@@ -171,7 +172,6 @@
       "brown": "Marron"
     },
     "lineStripes": "Colorer une ligne sur deux (pour ne pas sauter de ligne)",
-    "wholePage": "Page entière",
     "cleanPaper": "Nettoyer la photo (enlève les ombres et le papier jauni)",
     "pageTint": "Calque de couleur",
     "pageTints": {
@@ -194,7 +194,16 @@
       "letters": "b d p q",
       "syllables": "Syllabes"
     },
-    "darkPage": "Page sombre (texte clair sur fond foncé)"
+    "darkPage": "Page sombre (texte clair sur fond foncé)",
+    "sections": {
+      "text": "Texte et espacements",
+      "colors": "Couleurs",
+      "aids": "Aides à la lecture",
+      "wholePage": "Page entière",
+      "readingAndVoice": "Vue Lecture et voix"
+    },
+    "preview": "Aperçu",
+    "previewText": "Le dauphin bondit près du bateau : quelle belle journée !"
   },
   "history": {
     "title": "Vos documents",
@@ -268,6 +277,8 @@
     "apply": "Redresser"
   },
   "ruler": {
-    "handle": "Déplacer la règle de lecture (flèches haut et bas)"
+    "handle": "Déplacer la règle de lecture (flèches haut et bas)",
+    "height": "Hauteur de la fenêtre de lecture",
+    "lines": "{n} ligne | {n} lignes"
   }
 }
