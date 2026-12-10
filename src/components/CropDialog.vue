@@ -158,8 +158,9 @@ function apply(): void {
   width: min(40rem, calc(100vw - 1rem));
   max-height: calc(100dvh - 1rem);
   border: 0;
-  border-radius: 0.75rem;
-  background: var(--color-bg);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-soft);
   color: var(--color-text);
 }
 

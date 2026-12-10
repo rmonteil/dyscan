@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import AppIcon from '@/components/AppIcon.vue'
 import PageText from '@/components/PageText.vue'
 import ParagraphEditor from '@/components/ParagraphEditor.vue'
 import RenderedPage from '@/components/RenderedPage.vue'
@@ -131,56 +132,61 @@ watch(
 
     <div class="toolbar no-print">
       <div class="tabs" role="group" :aria-label="t('document.view')">
-        <button
-          type="button"
-          class="button"
-          :class="{ primary: mode === 'image' }"
-          :aria-pressed="mode === 'image'"
-          @click="mode = 'image'"
-        >
+        <button type="button" class="tab" :aria-pressed="mode === 'image'" @click="mode = 'image'">
+          <AppIcon name="image" />
           {{ t('document.onImage') }}
         </button>
         <button
           type="button"
-          class="button"
-          :class="{ primary: mode === 'reading' }"
+          class="tab"
           :aria-pressed="mode === 'reading'"
           @click="mode = 'reading'"
         >
+          <AppIcon name="book" />
           {{ t('document.reading') }}
         </button>
       </div>
       <div class="actions">
         <button
           type="button"
-          class="button"
+          class="chip"
           :aria-expanded="showSettings"
           @click="showSettings = !showSettings"
         >
+          <AppIcon name="sliders" />
           {{ t('document.settings') }}
         </button>
         <button
           type="button"
-          class="button"
+          class="chip"
           :disabled="isProcessing || exporting !== null"
           @click="exportPdf(false)"
         >
+          <AppIcon name="download" />
           {{ t('document.downloadPdf') }}
         </button>
         <button
           v-if="canShare"
           type="button"
-          class="button"
+          class="chip"
           :disabled="isProcessing || exporting !== null"
           @click="exportPdf(true)"
         >
+          <AppIcon name="share" />
           {{ t('document.share') }}
         </button>
-        <button type="button" class="button" :disabled="isProcessing" @click="print">
+        <button type="button" class="chip" :disabled="isProcessing" @click="print">
+          <AppIcon name="printer" />
           {{ t('document.print') }}
         </button>
-        <button type="button" class="button" @click="rename">{{ t('document.rename') }}</button>
-        <button type="button" class="button" @click="remove">{{ t('document.delete') }}</button>
+        <button type="button" class="chip" @click="rename">
+          <AppIcon name="pencil" />
+          {{ t('document.rename') }}
+        </button>
+        <button type="button" class="chip danger" @click="remove">
+          <AppIcon name="trash" />
+          {{ t('document.delete') }}
+        </button>
       </div>
     </div>
 
@@ -250,18 +256,79 @@ watch(
 
 <style scoped>
 .toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
+  display: grid;
   gap: 0.75rem;
   margin-bottom: 1rem;
 }
 
-.tabs,
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 0.3rem;
+  border-radius: 999px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-soft);
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-soft);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tab[aria-pressed='true'] {
+  background: var(--color-second);
+  color: light-dark(#fff, var(--night));
+}
+
+.tab svg,
+.chip svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0.35rem 0.9rem;
+  border: 2px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chip:hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+
+.chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.chip.danger {
+  color: light-dark(#b42318, #ff9c8f);
 }
 
 .progress progress {
@@ -271,6 +338,12 @@ watch(
 
 .page {
   margin: 1.25rem 0;
+}
+
+.mode-image .page :deep(.frame) {
+  overflow: hidden;
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow-soft);
 }
 
 .mode-reading .page {
@@ -315,6 +388,11 @@ watch(
   .mode-image .page {
     margin: 0;
     break-after: page;
+  }
+
+  .mode-image .page :deep(.frame) {
+    border-radius: 0;
+    box-shadow: none;
   }
 
   .mode-reading .page {

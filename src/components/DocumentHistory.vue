@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDocumentsStore } from '@/stores/documents'
+import AppIcon from './AppIcon.vue'
 
 const { t, locale } = useI18n()
 const store = useDocumentsStore()
@@ -38,13 +39,16 @@ onBeforeUnmount(() => {
 <template>
   <section v-if="store.summaries.length > 0" class="history" aria-labelledby="history-title">
     <h2 id="history-title">{{ t('history.title') }}</h2>
-    <input
-      v-model="query"
-      type="search"
-      class="search"
-      :placeholder="t('history.search')"
-      :aria-label="t('history.search')"
-    />
+    <div class="search-box">
+      <AppIcon name="search" />
+      <input
+        v-model="query"
+        type="search"
+        class="search"
+        :placeholder="t('history.search')"
+        :aria-label="t('history.search')"
+      />
+    </div>
     <ul class="list" data-testid="history">
       <li v-for="summary in results" :key="summary.id">
         <RouterLink :to="{ name: 'document', params: { id: summary.id } }" class="item">
@@ -69,13 +73,29 @@ onBeforeUnmount(() => {
   margin-top: 2rem;
 }
 
+.search-box {
+  position: relative;
+}
+
+.search-box svg {
+  position: absolute;
+  top: 50%;
+  left: 1rem;
+  width: 1.2rem;
+  height: 1.2rem;
+  color: var(--color-text-soft);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
 .search {
+  box-sizing: border-box;
   width: 100%;
-  min-height: 44px;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid color-mix(in srgb, var(--color-text) 30%, transparent);
-  border-radius: 0.5rem;
-  background: transparent;
+  min-height: 48px;
+  padding: 0.5rem 1rem 0.5rem 2.75rem;
+  border: 2px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-surface);
   color: inherit;
   font: inherit;
 }
@@ -91,12 +111,20 @@ onBeforeUnmount(() => {
 .item {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem;
-  border-radius: 0.5rem;
+  gap: 1rem;
+  padding: 0.6rem;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
   color: inherit;
   text-decoration: none;
-  background: color-mix(in srgb, var(--color-text) 5%, transparent);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-soft);
+  transition: transform 0.15s ease;
+}
+
+.item:hover {
+  border-color: var(--color-accent);
+  transform: rotate(-0.5deg) scale(1.01);
 }
 
 .item img,
@@ -105,8 +133,8 @@ onBeforeUnmount(() => {
   width: 3rem;
   height: 4.25rem;
   object-fit: cover;
-  border-radius: 0.25rem;
-  background: color-mix(in srgb, var(--color-text) 10%, transparent);
+  border-radius: 0.6rem;
+  background: light-dark(#f6efe2, #3a3456);
 }
 
 .text {
@@ -123,6 +151,6 @@ onBeforeUnmount(() => {
 
 .meta {
   font-size: 0.85rem;
-  opacity: 0.75;
+  color: var(--color-text-soft);
 }
 </style>

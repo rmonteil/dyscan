@@ -3,10 +3,24 @@
     "language": "Langue"
   },
   "home": {
-    "tagline": "Transformez n'importe quel document en version adaptée aux dyslexiques.",
-    "intro": "Prenez des photos ou importez des images et des PDF. Dyscan réécrira leur texte dans une police pensée pour les lecteurs dyslexiques.",
+    "tagline": "La lecture devient plus facile, page après page !",
+    "intro": "Prenez en photo une fiche, une page de livre ou un mot de l’école. Dyscan la réécrit dans une police plus facile à lire pour les dyslexiques.",
     "privacy": "Vos documents restent sur votre appareil. Aucun compte nécessaire.",
-    "privacyLink": "Comment vos données sont traitées"
+    "privacyLink": "Comment vos données sont traitées",
+    "features": {
+      "snap": {
+        "title": "Photographiez ou importez",
+        "text": "Photos, images et PDF, autant de pages que vous voulez."
+      },
+      "font": {
+        "title": "Plus facile à lire",
+        "text": "Le texte est réécrit directement sur la page, dans une police pensée pour les lecteurs dyslexiques."
+      },
+      "private": {
+        "title": "Rien ne sort de chez vous",
+        "text": "Gratuit, sans compte, et rien ne quitte votre appareil."
+      }
+    }
   },
   "notFound": {
     "title": "Page introuvable",

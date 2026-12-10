@@ -1,9 +1,45 @@
+/*
+ * Dyscan's look: warm, bright and friendly, for children, parents and teachers.
+ * Every colour pair used for text meets WCAG AA in light and dark mode.
+ */
 :root {
   color-scheme: light dark;
-  --color-bg: #fdf8ec;
-  --color-text: #1f1f1f;
-  --color-accent: #2b4c7e;
+
+  /* Raw palette */
+  --cream: #fff7ea;
+  --ink: #2a2340;
+  --ink-soft: #5b5470;
+  --coral: #c2410c;
+  --coral-shade: #8f2f08;
+  --grape: #6d28d9;
+  --sun: #ffc93c;
+  --mint: #2ec4a6;
+  --sky: #5ab0ff;
+  --pink: #ff7aa2;
+  --night: #1d1930;
+  --night-surface: #2a2542;
+  --moon: #f6f1ff;
+  --moon-soft: #c9c1dd;
+  --peach: #ff9b73;
+  --peach-shade: #d96f47;
+  --lilac: #c4a8ff;
+
+  /* Tokens */
+  --color-bg: light-dark(var(--cream), var(--night));
+  --color-surface: light-dark(#fff, var(--night-surface));
+  --color-text: light-dark(var(--ink), var(--moon));
+  --color-text-soft: light-dark(var(--ink-soft), var(--moon-soft));
+  --color-accent: light-dark(var(--coral), var(--peach));
+  --color-accent-shade: light-dark(var(--coral-shade), var(--peach-shade));
+  --color-on-accent: light-dark(#fff, var(--night));
+  --color-second: light-dark(var(--grape), var(--lilac));
+  --color-line: light-dark(#eadfcc, #403a5c);
+  --color-focus: light-dark(var(--grape), var(--sun));
+  --shadow-soft: 0 6px 20px light-dark(rgb(120 80 30 / 12%), rgb(0 0 0 / 35%));
+  --radius: 1.25rem;
+
   font-family:
+    Lexend,
     system-ui,
     -apple-system,
     'Segoe UI',
@@ -12,18 +48,29 @@
   line-height: 1.6;
   background: var(--color-bg);
   color: var(--color-text);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg: #1c1b19;
-    --color-text: #ece8df;
-    --color-accent: #9dbbe8;
-  }
+  accent-color: var(--color-accent);
 }
 
 body {
   margin: 0;
+  min-height: 100dvh;
+  background:
+    radial-gradient(circle at 8% 0%, light-dark(#ffe3b8, #2c2450) 0, transparent 22rem),
+    radial-gradient(circle at 100% 30%, light-dark(#e6dcff, #241f3d) 0, transparent 20rem),
+    var(--color-bg);
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+a {
+  color: var(--color-second);
+  font-weight: 600;
+  text-underline-offset: 0.2em;
 }
 
 .app-header {
@@ -31,26 +78,27 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+  max-width: 44rem;
+  margin: 0 auto;
   padding: 0.75rem 1.25rem;
   padding-top: max(0.75rem, env(safe-area-inset-top));
 }
 
-.brand {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: var(--color-accent);
-  text-decoration: none;
-}
-
 .app-main {
-  max-width: 36rem;
+  max-width: 40rem;
   margin: 0 auto;
-  padding: 1.5rem 1.25rem 3rem;
+  padding: 1rem 1.25rem 3rem;
 }
 
 select {
-  font: inherit;
   min-height: 44px;
+  padding: 0 0.75rem;
+  border: 2px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
 }
 
 .visually-hidden {
@@ -63,36 +111,71 @@ select {
 }
 
 .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
   min-height: 48px;
-  padding: 0.6rem 1.1rem;
+  padding: 0.6rem 1.25rem;
   border: 2px solid var(--color-accent);
-  border-radius: 0.6rem;
-  background: transparent;
+  border-radius: 999px;
+  background: var(--color-surface);
   color: var(--color-accent);
   font: inherit;
-  font-weight: 600;
+  font-weight: 700;
+  text-decoration: none;
   cursor: pointer;
+  transition:
+    transform 0.1s ease,
+    box-shadow 0.1s ease;
 }
 
 .button.primary {
+  border-color: var(--color-accent);
   background: var(--color-accent);
-  color: var(--color-bg);
+  color: var(--color-on-accent);
+  box-shadow: 0 4px 0 var(--color-accent-shade);
+}
+
+.button.primary:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--color-accent-shade);
 }
 
 .button.link {
   border-color: transparent;
+  background: transparent;
 }
 
 .button:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
+  box-shadow: none;
 }
 
-.button:focus-visible,
-button:focus-visible,
-select:focus-visible {
-  outline: 3px solid #f2b84b;
-  outline-offset: 2px;
+.button svg {
+  flex: none;
+  width: 1.4em;
+  height: 1.4em;
+}
+
+.card {
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-soft);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
 }
 
 @media print {
@@ -100,7 +183,8 @@ select:focus-visible {
     margin: 0;
   }
 
-  :root {
+  :root,
+  body {
     background: #fff;
     color: #000;
   }
@@ -114,4 +198,12 @@ select:focus-visible {
     max-width: none;
     padding: 0;
   }
+}
+
+.brand {
+  text-decoration: none;
+}
+
+.brand:hover .mark {
+  transform: rotate(-8deg) scale(1.05);
 }
