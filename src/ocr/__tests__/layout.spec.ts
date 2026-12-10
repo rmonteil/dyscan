@@ -156,3 +156,103 @@ describe('isRewritten', () => {
     expect(isRewritten({ ...paragraph('| /', 10), correctedText: 'Le chat' })).toBe(true)
   })
 })
+
+describe('worksheet layouts', () => {
+  const word = (text: string, x0: number, x1: number, y0 = 100, y1 = 117, confidence = 90) => ({
+    text,
+    box: { x0, y0, x1, y1 },
+    confidence,
+  })
+
+  it('leaves table borders read as letters out, and splits the cells', () => {
+    // A table row read through a crooked border: the line box is twice as tall as the words.
+    const words = [
+      word('|', 40, 44, 80, 130),
+      word('mange', 60, 140),
+      word('|', 300, 304, 80, 130),
+      word('court|', 330, 400),
+      word('regarde', 600, 700),
+    ]
+    const parts = splitLine({
+      text: words.map((item) => item.text).join(' '),
+      box: unionBox(words.map((item) => item.box)),
+      lineHeight: 50,
+      confidence: 90,
+      words,
+    })
+    expect(parts.map((part) => part.text)).toEqual(['mange', 'court', 'regarde'])
+  })
+
+  it('sizes a lone word from its letters', () => {
+    // At a 50px font: "nage" spans x-height and descender, "écrit" accent to baseline.
+    expect(estimateLineHeight([35], 35, ['nage'])).toBeCloseTo(50, 0)
+    expect(estimateLineHeight([36], 36, ['écrit'])).toBeCloseTo(50, 0)
+    expect(estimateLineHeight([24], 24, ['une'])).toBeCloseTo(50, 0)
+  })
+
+  it('sizes a line without short words from its letters', () => {
+    const texts = ['Le', 'vieux', 'de', 'jardinier', 'cueille', 'les', 'cerises']
+    const heights = [36, 36, 36, 47, 36, 36, 36]
+    expect(estimateLineHeight(heights, 47, texts)).toBeCloseTo(50, 0)
+  })
+
+  it('keeps centred sentences apart, one per line', () => {
+    const sentence = (text: string, y0: number, x0: number, x1: number): OcrLine => ({
+      ...line(text, y0, 40, x0, x1),
+      lineHeight: 50,
+      words: [word(text.split(' ')[0] ?? '', x0, x0 + 120, y0, y0 + 40)],
+    })
+    const paragraphs = groupLinesIntoParagraphs([
+      sentence('Le vieux de jardinier cueille les cerises mûres.', 100, 440, 1520),
+      sentence('Nathan joue aux billes avec ses comme camarades.', 150, 340, 1620),
+      sentence('Valérie puis donne de l’herbe fraîche à ses lapins.', 200, 300, 1650),
+      sentence('Au printemps, les abeilles volent sur de fleurs.', 250, 310, 1630),
+      sentence('Le train pour Marseille partira à 8 heures du quai numéro 12.', 300, 150, 1800),
+    ])
+    expect(paragraphs).toHaveLength(5)
+  })
+
+  it('still joins the wrapped lines of a paragraph that end a sentence', () => {
+    const paragraphs = groupLinesIntoParagraphs([
+      line('Le soleil réchauffe la mer et la vapeur monte vers le ciel.', 100, 20, 50, 600),
+      line('Elle forme les nuages, puis la pluie.', 126, 20, 50, 380),
+    ])
+    expect(paragraphs).toHaveLength(1)
+  })
+
+  it('separates a label from the table row just below it', () => {
+    const paragraphs = groupLinesIntoParagraphs([
+      { ...line('Le garagiste', 1500, 48, 510, 800), lineHeight: 50 },
+      { ...line('répare', 1598, 48, 451, 607), lineHeight: 50 },
+    ])
+    expect(paragraphs).toHaveLength(2)
+  })
+
+  it('needs more confidence to rewrite a few letters', () => {
+    const paragraph = (text: string, confidence: number) => ({
+      box: { x0: 0, y0: 0, x1: 10, y1: 10 },
+      lines: [{ ...line(text, 0, 10), confidence }],
+    })
+    expect(isRewritten(paragraph('ac', 49))).toBe(false)
+    expect(isRewritten(paragraph('lave', 49))).toBe(true)
+    expect(isRewritten(paragraph('Le', 90))).toBe(true)
+  })
+})
+
+describe('dotted lines stuck to a word', () => {
+  it('are left out of the word', () => {
+    const words = [
+      { text: 'Lechat.....', box: { x0: 10, y0: 0, x1: 200, y1: 20 }, confidence: 90 },
+      { text: 'une', box: { x0: 210, y0: 0, x1: 250, y1: 20 }, confidence: 90 },
+      { text: 'souris.', box: { x0: 260, y0: 0, x1: 330, y1: 20 }, confidence: 90 },
+    ]
+    const [part] = splitLine({
+      text: '',
+      box: unionBox(words.map((word) => word.box)),
+      lineHeight: 26,
+      confidence: 90,
+      words,
+    })
+    expect(part?.text).toBe('Lechat une souris.')
+  })
+})

@@ -1,3 +1,5 @@
+import { percentile } from '@/render/pixels'
+
 /** Axis-aligned box in page image pixels. */
 export interface Box {
   x0: number
@@ -84,6 +86,8 @@ export function layoutText(layout: PageLayout): string {
 
 /** Paragraphs recognised with less confidence than this are left as they are on the image. */
 export const MIN_CONFIDENCE = 45
+/** Paragraphs of fewer than four letters need more confidence to be rewritten. */
+const SHORT_MIN_CONFIDENCE = 75
 
 /**
  * Whether a paragraph's text is rewritten: not when the reader chose to leave it, nor when
@@ -98,7 +102,9 @@ export function isRewritten(paragraph: OcrParagraph): boolean {
   const { lines } = paragraph
   const confidence =
     lines.reduce((total, line) => total + line.confidence, 0) / Math.max(1, lines.length)
-  return confidence >= MIN_CONFIDENCE
+  // A few letters read with doubt are usually a smudge, a texture or text showing through.
+  const letters = paragraphText(paragraph).replace(/[^\p{L}\p{N}]/gu, '').length
+  return confidence >= (letters < 4 ? SHORT_MIN_CONFIDENCE : MIN_CONFIDENCE)
 }
 
 /** Words below this confidence are noise: dotted lines, textures, bits of drawings. */
@@ -108,9 +114,23 @@ const LEADER = /^[.…_\-–—·:;,'"*~=|]{3,}$/u
 /** A gap wider than this many line heights between two words separates columns. */
 const COLUMN_GAP = 1.5
 
+/** The side of a table cell or box, read as a letter-like mark. */
+const RULING = /^[|¦[\]\\/]+$/u
+
 function isNoise(word: OcrWord): boolean {
-  const text = word.text.trim()
-  return text === '' || word.confidence < NOISE_CONFIDENCE || LEADER.test(text)
+  const text = cleanWord(word.text)
+  return text === '' || word.confidence < NOISE_CONFIDENCE || LEADER.test(text) || RULING.test(text)
+}
+
+/**
+ * A word without the table borders or dotted lines read stuck to it ("|mange", "lave|",
+ * "chat.....").
+ */
+function cleanWord(text: string): string {
+  return text
+    .trim()
+    .replace(/^\|+|\|+$/gu, '')
+    .replace(/^[.…_]{2,}|(?<=\p{L})[.…_]{2,}$/gu, '')
 }
 
 /**
@@ -121,6 +141,11 @@ function isNoise(word: OcrWord): boolean {
  */
 export function splitLine(line: OcrLine): OcrLine[] {
   if (line.words.length === 0) return [line]
+  // A crooked line, or a table border read with it, makes the line box much taller than its
+  // words: the gap between columns follows the height of the words themselves.
+  const wordHeights = line.words.filter((word) => !isNoise(word)).map((word) => boxHeight(word.box))
+  const wordScale = wordHeights.length > 0 ? percentile(wordHeights, 0.5) * 1.2 : line.lineHeight
+  const columnGap = Math.min(line.lineHeight, wordScale) * COLUMN_GAP
   const runs: OcrWord[][] = []
   let current: OcrWord[] = []
   for (const word of line.words) {
@@ -130,21 +155,23 @@ export function splitLine(line: OcrLine): OcrLine[] {
       continue
     }
     const previous = current.at(-1)
-    if (previous && word.box.x0 - previous.box.x1 > line.lineHeight * COLUMN_GAP) {
+    if (previous && word.box.x0 - previous.box.x1 > columnGap) {
       runs.push(current)
       current = []
     }
     current.push(word)
   }
   if (current.length > 0) runs.push(current)
-  return runs.map((words) => {
+  return runs.map((runWords) => {
+    const words = runWords.map((word) => ({ ...word, text: cleanWord(word.text) }))
     const box = unionBox(words.map((word) => word.box))
     return {
-      text: words.map((word) => word.text.trim()).join(' '),
+      text: words.map((word) => word.text).join(' '),
       box,
       lineHeight: estimateLineHeight(
         words.map((word) => boxHeight(word.box)),
         boxHeight(box),
+        words.map((word) => word.text),
       ),
       confidence: words.reduce((total, word) => total + word.confidence, 0) / words.length,
       words,
@@ -154,19 +181,59 @@ export function splitLine(line: OcrLine): OcrLine[] {
 
 /** Height of a lowercase letter without ascender, as a share of the font size, in common fonts. */
 const X_HEIGHT_RATIO = 0.48
+/** Height of capitals, ascenders and accents above the baseline, as a share of the font size. */
+const ASCENT_RATIO = 0.72
+/** Height of a "t", a little shorter than other ascenders. */
+const T_RATIO = 0.62
+/** Depth of descenders below the baseline, as a share of the font size. */
+const DESCENT_RATIO = 0.22
+const RISES = /[\p{Lu}\p{N}bdfhikl]|[^\p{ASCII}]/u
+const DROPS = /[gjpqyQç]/u
+
+/**
+ * Share of the font size a word's box takes, from its letters: "mange" reaches from the
+ * x-height to the bottom of the "g", "écrit" from the accent to the baseline.
+ */
+function wordHeightRatio(text: string): number | null {
+  const letters = text.replace(/[^\p{L}\p{N}]/gu, '')
+  if (!letters) return null
+  const top = RISES.test(letters) ? ASCENT_RATIO : letters.includes('t') ? T_RATIO : X_HEIGHT_RATIO
+  return top + (DROPS.test(letters) ? DESCENT_RATIO : 0)
+}
 
 /**
  * Font size of a line of text, in pixels, from the heights of its words. Tesseract's own row
- * height varies a lot between lines of the same size, but the shortest word of a line ("un",
- * "a", "or") is x-height tall, which follows the font size closely. Lines with too few words
- * fall back to their box height.
+ * height varies a lot between lines of the same size. When the words are known, each word's
+ * height is divided by the share of the font size its letters take (a word with a descender
+ * or an accent is taller than one without at the same size), and the median is kept.
+ * Otherwise, the shortest word of a line ("un", "a", "or") is taken to be x-height tall, and
+ * lines with too few words fall back to their box height.
  */
-export function estimateLineHeight(wordHeights: readonly number[], boxHeight: number): number {
+export function estimateLineHeight(
+  wordHeights: readonly number[],
+  boxHeight: number,
+  wordTexts?: readonly string[],
+): number {
+  if (wordTexts) return sizeFromLetters(wordHeights, boxHeight, wordTexts)
   // Very short marks (commas, dots) are not letters.
   const heights = wordHeights.filter((height) => height >= boxHeight * 0.35)
   if (heights.length < 3) return boxHeight
   const estimate = Math.min(...heights) / X_HEIGHT_RATIO
   return Math.min(Math.max(estimate, boxHeight * 0.75), boxHeight * 1.6)
+}
+
+function sizeFromLetters(
+  wordHeights: readonly number[],
+  boxHeight: number,
+  wordTexts: readonly string[],
+): number {
+  const sizes = wordHeights.flatMap((height, index) => {
+    const ratio = wordHeightRatio(wordTexts[index] ?? '')
+    return ratio === null || height < boxHeight * 0.35 ? [] : [height / ratio]
+  })
+  if (sizes.length === 0) return boxHeight
+  // A word of x-height letters only ("une") is about half as tall as its font size.
+  return Math.min(Math.max(percentile(sizes, 0.5), boxHeight * 0.75), boxHeight * 2.2)
 }
 
 /**
@@ -179,7 +246,7 @@ export function groupLinesIntoParagraphs(lines: readonly OcrLine[]): OcrParagrap
   for (const line of lines) {
     const group = groups.find((candidate) => {
       const last = candidate.at(-1)
-      return last !== undefined && continuesParagraph(last, line)
+      return last !== undefined && continuesParagraph(last, line, columnRight(lines, last))
     })
     if (group) group.push(line)
     else groups.push([line])
@@ -187,11 +254,50 @@ export function groupLinesIntoParagraphs(lines: readonly OcrLine[]): OcrParagrap
   return groups.map((group) => ({ box: unionBox(group.map((line) => line.box)), lines: group }))
 }
 
-function continuesParagraph(previous: OcrLine, line: OcrLine): boolean {
+/** Right edge of the column a line is in: the furthest any line over or under it reaches. */
+function columnRight(lines: readonly OcrLine[], line: OcrLine): number {
+  return Math.max(
+    ...lines
+      .filter((other) => other.box.x0 < line.box.x1 && other.box.x1 > line.box.x0)
+      .map((other) => other.box.x1),
+  )
+}
+
+function continuesParagraph(previous: OcrLine, line: OcrLine, right: number): boolean {
   const size = Math.max(previous.lineHeight, line.lineHeight)
   const sizeRatio = size / Math.max(1, Math.min(previous.lineHeight, line.lineHeight))
   if (sizeRatio > 1.3) return false
   const gap = line.box.y0 - previous.box.y1
-  if (gap < -size * 0.5 || gap > size * 1.2) return false
-  return line.box.x0 < previous.box.x1 && line.box.x1 > previous.box.x0
+  if (gap < -size * 0.5 || gap > size * PARAGRAPH_GAP) return false
+  if (line.box.x0 >= previous.box.x1 || line.box.x1 <= previous.box.x0) return false
+  return !centredApart(previous, line, size) && !endsItem(previous, line, size, right)
+}
+
+/**
+ * Whether two lines of different lengths are centred on the same axis: each is its own item
+ * (worksheet sentences, a poem), not the wrapped lines of a paragraph.
+ */
+function centredApart(previous: OcrLine, line: OcrLine, size: number): boolean {
+  const left = line.box.x0 - previous.box.x0
+  const rightShift = line.box.x1 - previous.box.x1
+  return Math.abs(left) > size && Math.abs(left + rightShift) < size * 0.5
+}
+
+/** Lines further apart than this many line heights are separate paragraphs. */
+const PARAGRAPH_GAP = 0.9
+const SENTENCE_END = /[.!?:;]["»”)]*$/u
+const SENTENCE_START = /^["«“(]*[\p{Lu}\p{N}]/u
+
+/**
+ * Whether a line ends a list item rather than wrapping into the next one, as the centred
+ * sentences of a worksheet do: a sentence ends where the next one starts, and either the lines
+ * do not share a left edge, or the next line's first word would have fitted at the end of the
+ * line (text that wraps fills its line, up to the right edge of its column).
+ */
+function endsItem(previous: OcrLine, line: OcrLine, size: number, right: number): boolean {
+  if (!SENTENCE_END.test(previous.text) || !SENTENCE_START.test(line.text)) return false
+  if (Math.abs(line.box.x0 - previous.box.x0) > size * 0.3) return true
+  const first = line.words[0]
+  const firstWidth = first ? boxWidth(first.box) : boxWidth(line.box)
+  return right - previous.box.x1 > firstWidth + size * 0.3
 }
