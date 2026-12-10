@@ -6,12 +6,14 @@ import AppIcon from '@/components/AppIcon.vue'
 import AreaDialog from '@/components/AreaDialog.vue'
 import EditableTitle from '@/components/EditableTitle.vue'
 import PageText from '@/components/PageText.vue'
+import ReadingRuler from '@/components/ReadingRuler.vue'
 import ParagraphEditor from '@/components/ParagraphEditor.vue'
 import RenderedPage from '@/components/RenderedPage.vue'
 import SettingsPanel from '@/components/SettingsPanel.vue'
 import { canShareFiles, download, shareOrDownload } from '@/export/share'
 import { paragraphText, textBoxOf } from '@/ocr/layout'
 import type { CropRect } from '@/lib/image'
+import { canSpeak, readAloud, type ReadAloud } from '@/lib/speech'
 import { FONT_FAMILIES } from '@/render/settings'
 import { useDocumentsStore } from '@/stores/documents'
 import { useSettingsStore } from '@/stores/settings'
@@ -20,7 +22,7 @@ const props = defineProps<{ id: string }>()
 
 type ViewMode = 'image' | 'reading'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const router = useRouter()
 const store = useDocumentsStore()
 const settingsStore = useSettingsStore()
@@ -41,6 +43,32 @@ onBeforeUnmount(() => {
 })
 const mode = ref<ViewMode>('image')
 const showSettings = ref(false)
+const showRuler = ref(false)
+const speechAvailable = canSpeak()
+const speaking = ref<ReadAloud | null>(null)
+
+/** Reads the document aloud from the reading view, the word being read highlighted. */
+function toggleSpeech(): void {
+  if (speaking.value) {
+    speaking.value.stop()
+    return
+  }
+  mode.value = 'reading'
+  // Wait for the reading view to be shown before measuring it.
+  requestAnimationFrame(() => {
+    const blocks = [...window.document.querySelectorAll('.page-text :is(p, h2)')]
+    speaking.value = readAloud(blocks, {
+      language: locale.value,
+      rate: settingsStore.settings.speechRate,
+      onEnd: () => {
+        speaking.value = null
+      },
+    })
+  })
+}
+onBeforeUnmount(() => {
+  speaking.value?.stop()
+})
 const editing = ref<{ pageId: string; paragraphIndex: number } | null>(null)
 
 const finished = (status: string) => status === 'done' || status === 'error'
@@ -220,6 +248,25 @@ watch(
       </div>
       <div class="actions">
         <button
+          v-if="speechAvailable"
+          type="button"
+          class="chip"
+          :aria-pressed="speaking !== null"
+          @click="toggleSpeech"
+        >
+          <AppIcon :name="speaking ? 'stop' : 'speaker'" />
+          {{ speaking ? t('document.stopListening') : t('document.listen') }}
+        </button>
+        <button
+          type="button"
+          class="chip"
+          :aria-pressed="showRuler"
+          @click="showRuler = !showRuler"
+        >
+          <AppIcon name="ruler" />
+          {{ t('document.ruler') }}
+        </button>
+        <button
           type="button"
           class="chip"
           :aria-expanded="showSettings"
@@ -259,6 +306,7 @@ watch(
     </div>
 
     <SettingsPanel v-if="showSettings" class="no-print" />
+    <ReadingRuler v-if="showRuler" />
 
     <p v-if="exporting" class="no-print" role="status">
       {{ t('document.exporting', exporting) }}
