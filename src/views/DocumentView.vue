@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import PageText from '@/components/PageText.vue'
 import ParagraphEditor from '@/components/ParagraphEditor.vue'
 import RenderedPage from '@/components/RenderedPage.vue'
 import SettingsPanel from '@/components/SettingsPanel.vue'
-import { canShareFiles } from '@/export/share'
+import { canShareFiles, download, shareOrDownload } from '@/export/share'
 import { paragraphText } from '@/ocr/layout'
 import { FONT_FAMILIES } from '@/render/settings'
 import { useDocumentsStore } from '@/stores/documents'
@@ -25,6 +25,16 @@ const loaded = ref(false)
 const exporting = ref<{ done: number; total: number } | null>(null)
 const exportError = ref(false)
 const canShare = canShareFiles()
+const online = ref(navigator.onLine)
+const updateOnline = () => {
+  online.value = navigator.onLine
+}
+window.addEventListener('online', updateOnline)
+window.addEventListener('offline', updateOnline)
+onBeforeUnmount(() => {
+  window.removeEventListener('online', updateOnline)
+  window.removeEventListener('offline', updateOnline)
+})
 const mode = ref<ViewMode>('image')
 const showSettings = ref(false)
 const editing = ref<{ pageId: string; paragraphIndex: number } | null>(null)
@@ -85,10 +95,7 @@ async function exportPdf(share: boolean): Promise<void> {
   exportError.value = false
   exporting.value = { done: 0, total: current.pages.length }
   try {
-    const [{ exportDocumentPdf }, { download, shareOrDownload }] = await Promise.all([
-      import('@/export/exportDocument'),
-      import('@/export/share'),
-    ])
+    const { exportDocumentPdf } = await import('@/export/exportDocument')
     const title = current.title || t('document.untitled')
     const file = await exportDocumentPdf(current, settingsStore.settings, title, (done, total) => {
       exporting.value = { done, total }
@@ -189,6 +196,10 @@ watch(
       <progress :value="overallProgress" max="1" :aria-label="t('document.progress')"></progress>
     </div>
 
+    <p v-if="isProcessing && !online" class="hint no-print" role="status">
+      {{ t('document.offline') }}
+    </p>
+
     <p v-if="mode === 'image' && !isProcessing" class="hint no-print">
       {{ t('document.editHint') }}
     </p>
@@ -217,7 +228,12 @@ watch(
           {{ t('document.noText') }}
         </p>
       </template>
-      <p v-else-if="page.status === 'error'" class="error">{{ t('document.pageError') }}</p>
+      <div v-else-if="page.status === 'error'" class="error">
+        <p>{{ t('document.pageError') }}</p>
+        <button type="button" class="button no-print" @click="store.retryPage(props.id, page.id)">
+          {{ t('document.retry') }}
+        </button>
+      </div>
       <p v-else class="pending">{{ t('document.pagePending') }}</p>
     </article>
 

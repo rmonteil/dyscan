@@ -62,7 +62,9 @@
     "downloadPdf": "Download PDF",
     "share": "Share",
     "exporting": "Preparing the PDF… {done} of {total} pages",
-    "exportError": "The PDF could not be created. Please try again."
+    "exportError": "The PDF could not be created. Please try again.",
+    "retry": "Try again",
+    "offline": "You are offline. Text recognition will resume when you are back online."
   },
   "editor": {
     "title": "Fix the text",
