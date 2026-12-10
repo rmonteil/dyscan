@@ -32,7 +32,8 @@
     "errors": {
       "unsupported": "{name} is not an image or a PDF.",
       "unreadable": "{name} could not be read."
-    }
+    },
+    "crop": "Crop page {number}"
   },
   "document": {
     "untitled": "Untitled document",
@@ -119,5 +120,18 @@
       "title": "Accounts",
       "body": "No account is needed. If you later choose to sign in to sync your documents between devices, this page will be updated to explain what is stored and where before that feature is available."
     }
+  },
+  "crop": {
+    "title": "Crop page {number}",
+    "hint": "Drag the corners, or focus one and use the arrow keys, to keep only the document.",
+    "corners": {
+      "topLeft": "Top left corner",
+      "topRight": "Top right corner",
+      "bottomLeft": "Bottom left corner",
+      "bottomRight": "Bottom right corner"
+    },
+    "reset": "Reset",
+    "cancel": "Cancel",
+    "apply": "Crop"
   }
 }

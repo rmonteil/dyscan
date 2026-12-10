@@ -2,9 +2,11 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { moveItem } from '@/lib/array'
 import {
+  cropImage,
   isPdf,
   isSupportedImage,
   normalizeImage,
+  type CropRect,
   type EncodedImage,
   type QuarterTurn,
 } from '@/lib/image'
@@ -32,6 +34,7 @@ export interface ImportError {
 /** Image and PDF processing, injectable so the store can be tested without a browser canvas. */
 export interface BatchProcessors {
   normalizeImage: (source: Blob, turn?: QuarterTurn) => Promise<EncodedImage>
+  cropImage: (source: Blob, rect: CropRect) => Promise<EncodedImage>
   renderPdfPages: typeof renderPdfPages
   createObjectUrl: (blob: Blob) => string
   revokeObjectUrl: (url: string) => void
@@ -39,6 +42,7 @@ export interface BatchProcessors {
 
 const browserProcessors: BatchProcessors = {
   normalizeImage,
+  cropImage,
   // pdf.js is large: load it only when a PDF is imported.
   renderPdfPages: async (...args) => (await import('@/lib/pdf')).renderPdfPages(...args),
   createObjectUrl: (blob) => URL.createObjectURL(blob),
@@ -156,6 +160,26 @@ export const useBatchStore = defineStore('batch', () => {
     })
   }
 
+  /**
+   * Keeps only part of a page. A cropped PDF page no longer matches its text layer, so its
+   * text is then read with OCR like a photo.
+   */
+  async function cropPage(id: string, rect: CropRect): Promise<void> {
+    const page = pages.value[indexOf(id)]
+    if (!page) return
+    const encoded = await processors.cropImage(page.image, rect)
+    const current = pages.value[indexOf(id)]
+    if (!current) return
+    processors.revokeObjectUrl(current.previewUrl)
+    Object.assign(current, {
+      image: encoded.blob,
+      width: encoded.width,
+      height: encoded.height,
+      previewUrl: processors.createObjectUrl(encoded.blob),
+      origin: { kind: 'image', fileName: current.origin.fileName },
+    })
+  }
+
   function dismissErrors(): void {
     errors.value = []
   }
@@ -177,6 +201,7 @@ export const useBatchStore = defineStore('batch', () => {
     removePage,
     movePage,
     rotatePage,
+    cropPage,
     dismissErrors,
     clear,
   }

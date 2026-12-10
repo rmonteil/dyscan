@@ -27,6 +27,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
       .setInputFiles([fixture('two-pages.pdf')])
     await expect(page.getByTestId('pages').getByRole('img')).toHaveCount(2)
     await audit(page)
+    await page.getByRole('button', { name: 'Crop page 1' }).click()
+    await audit(page)
+    await page.getByRole('button', { name: 'Cancel' }).click()
 
     await page.getByRole('button', { name: 'Convert' }).click()
     await expect(page.getByTestId('rendered-page')).toHaveCount(2, { timeout: 60_000 })
